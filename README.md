@@ -55,41 +55,77 @@ Linux 使用离线安装包。
 
 用户级安装时，把第 5、6 步的 `/opt/rust-portable` 换成 `$HOME/.local/rust-portable`。
 
-### npm 安装（Windows x64）
+### npm 安装（Windows x64、Linux x64、Linux arm64）
 
-Windows 工具链支持 npm 安装：
+npm 包支持 Windows x64、Linux x64 和 Linux arm64。
+推荐使用 npx 安装：
 
-```powershell
-npm install @ihason/rust-portable
+```bash
+npx @ihason/rust-portable setup
 ```
 
-安装脚本把工具链解压到执行 `npm install` 的目录下的 `rust-portable`。
-然后运行：
+没有参数且终端可交互时，脚本进入交互式安装。
+直接回车使用推荐值。
 
-```powershell
-& ".\rust-portable\windows\configure-env.bat"
+交互式安装询问：
+
+1. 安装类型。
+   Windows 没有系统级安装。
+   Linux 可选择用户级或系统级。普通用户默认用户级。
+2. 安装目录或前缀。
+3. 是否安装缺失的系统工具（Linux）。
+4. 是否配置 PATH。
+5. 是否运行自检。
+
+Linux 系统级安装：
+
+```bash
+npx @ihason/rust-portable setup --system
 ```
 
-再打开新终端。
-不修改用户环境变量时，只在当前终端执行：
+不要用 `sudo npx`。
+setup 只在需要时对安装脚本使用 sudo。
+
+Windows 指定目录：
 
 ```powershell
-. ".\rust-portable\windows\env.ps1"
+npx @ihason/rust-portable setup --dir D:\rust-portable
 ```
 
-项目路径不能含空格。
-需要时在安装前设置无空格的完整安装目录：
+Linux 指定前缀：
 
-```powershell
-$env:RUST_PORTABLE_INSTALL_DIR = 'C:\rust-portable'
-npm install @ihason/rust-portable
+```bash
+npx @ihason/rust-portable setup --prefix /data/rust
 ```
+
+非交互式安装：
+
+```bash
+npx --yes @ihason/rust-portable setup --non-interactive
+```
+
+所有数据来自 npm 分片包。
+安装时不访问 GitHub。
+入口包根据平台安装对应的平台包和分片包。
 
 不要使用 `--omit=optional`、`--no-optional` 或 `--ignore-scripts`。
-平台包是 optional dependency。任何安装失败都可能被 npm 静默忽略。
+平台包是 optional dependency。
 
-1.99.1 及更早版本安装到 `%LOCALAPPDATA%\rust-portable\<version>`。
-包含本修复的修订版开始使用上述当前目录布局。
+npm 会在缓存中保留分片包。
+需要清理时运行 `npm cache clean --force`。
+
+也可以使用 `npm install`：
+
+```bash
+npm install @ihason/rust-portable
+```
+
+`npm install` 只把工具链解压到当前目录的 `rust-portable`。
+Windows 安装后运行 `windows\configure-env.bat`。
+Linux 安装后运行 `bash rust-portable/linux/install.sh`。
+
+Windows 安装目录不能包含空格。
+Linux 安装前缀必须是绝对路径，不能包含空格。
 
 完整安装、升级、卸载和故障排查见 `docs/NPM.md`。
 

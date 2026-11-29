@@ -1,5 +1,9 @@
 # 发布文件到 npm registry
 
+> 本文介绍 npm 大文件分片发布的一般方法。
+> 当前仓库的实现支持 Windows x64、Linux x64 和 Linux arm64。
+> 实际构建和发布步骤见 `docs/NPM-PUBLISHING.md`。
+
 ## 目录
 
 **通用**

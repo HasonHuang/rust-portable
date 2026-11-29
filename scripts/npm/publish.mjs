@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Publish the packages produced by scripts/npm/build.mjs.
 //
-// Chunks are published first, then the platform package, then the meta
+// Chunks are published first, then the platform packages, then the entry
 // package. A failed publish stops the run so the registry never exposes a
 // meta package whose chunks are missing.
 //
 // Usage:
 //   node scripts/npm/publish.mjs
 //   node scripts/npm/publish.mjs --dry-run
+//   node scripts/npm/publish.mjs --allow-partial
 //   NPM_PROVENANCE=1 node scripts/npm/publish.mjs   # optional; CI with id-token only
 
 import fs from 'node:fs';
@@ -17,11 +18,28 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dryRun = process.argv.includes('--dry-run');
-const root = path.join(REPO, 'build', 'npm');
+const allowPartial = process.argv.includes('--allow-partial');
+const dirIndex = process.argv.indexOf('--dir');
+const root = dirIndex >= 0 && process.argv[dirIndex + 1]
+  ? path.resolve(process.argv[dirIndex + 1])
+  : path.join(REPO, 'build', 'npm');
 
 if (!fs.existsSync(root)) {
   console.error('[publish-npm] build/npm does not exist. Run scripts/npm/build.mjs first.');
   process.exit(1);
+}
+
+function fail(message) {
+  console.error(`[publish-npm] ${message}`);
+  process.exit(1);
+}
+
+function readManifest(directory) {
+  const file = path.join(directory, 'package.json');
+  if (!fs.existsSync(file)) {
+    fail(`missing ${file}`);
+  }
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
 // Node 20+ refuses to spawn .cmd files without a shell on Windows. Calling
@@ -73,36 +91,65 @@ function isPublished(name, version) {
 
 const user = whoami();
 if (!user && !dryRun) {
-  console.error('[publish-npm] Not logged in to npm. Run `npm login` or set NODE_AUTH_TOKEN.');
-  process.exit(1);
+  fail('Not logged in to npm. Run `npm login` or set NODE_AUTH_TOKEN.');
 }
 if (user) {
   console.log(`[publish-npm] Publishing as ${user}`);
 }
 
-const chunkDirs = fs.readdirSync(root)
-  .filter((name) => /^chunk-[0-9]+$/.test(name))
-  .sort()
-  .map((name) => path.join(root, name));
+const platformKeys = fs.readdirSync(root, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .filter((name) => fs.existsSync(path.join(root, name, 'platform', 'package.json')))
+  .sort();
 
-if (chunkDirs.length === 0) {
-  console.error('[publish-npm] No chunk packages found in build/npm.');
-  process.exit(1);
+if (platformKeys.length === 0) {
+  fail('no platform packages found in build/npm');
 }
 
-const ordered = [
-  ...chunkDirs,
-  path.join(root, 'platform'),
-  path.join(root, 'meta')
-];
+const chunkDirs = [];
+const platformDirs = [];
+for (const key of platformKeys) {
+  const platformRoot = path.join(root, key);
+  const chunks = fs.readdirSync(platformRoot)
+    .filter((name) => /^chunk-[0-9]+$/.test(name))
+    .sort()
+    .map((name) => path.join(platformRoot, name));
+  if (chunks.length === 0) {
+    fail(`no chunks found for ${key}`);
+  }
+  chunkDirs.push(...chunks);
+  platformDirs.push(path.join(platformRoot, 'platform'));
+}
+
+const metaDir = path.join(root, 'meta');
+const meta = readManifest(metaDir);
+const builtPlatformNames = new Set(platformDirs.map((directory) => readManifest(directory).name));
+
+for (const name of Object.keys(meta.optionalDependencies ?? {})) {
+  if (!builtPlatformNames.has(name)) {
+    if (allowPartial) {
+      console.warn(`[publish-npm] WARNING: ${name} is not built; publishing a partial set.`);
+    } else {
+      fail(`${name} is missing. Build all platforms, or pass --allow-partial.`);
+    }
+  }
+}
+
+const chunkNames = new Set(chunkDirs.map((directory) => readManifest(directory).name));
+for (const directory of platformDirs) {
+  const manifest = readManifest(directory);
+  for (const dependency of Object.keys(manifest.dependencies ?? {})) {
+    if (!chunkNames.has(dependency)) {
+      fail(`${manifest.name} depends on ${dependency}, but that chunk was not built.`);
+    }
+  }
+}
+
+const ordered = [...chunkDirs, ...platformDirs, metaDir];
 
 for (const directory of ordered) {
-  const manifest = path.join(directory, 'package.json');
-  if (!fs.existsSync(manifest)) {
-    console.error(`[publish-npm] Missing ${manifest}`);
-    process.exit(1);
-  }
-  const { name, version } = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  const { name, version } = readManifest(directory);
   console.log(`\n[publish-npm] ${name}@${version}`);
 
   if (!dryRun && isPublished(name, version)) {

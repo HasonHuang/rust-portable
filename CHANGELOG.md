@@ -1,5 +1,17 @@
 # Changelog
 
+## 未发布
+
+- npm 包新增 Linux x64 和 Linux arm64 平台包。
+- npm 入口包新增 `rust-portable` 命令和 `setup` 子命令。
+- `npx @ihason/rust-portable setup` 进入交互式安装，默认值使用推荐值。
+- setup 不访问 GitHub，所有数据来自 npm 分片包。
+- npm 包同时支持 Windows x64、Linux x64 和 Linux arm64。
+- `npm install` 继续自动解压；npx 下由 setup 控制安装。
+- 新增 `scripts/npm/cli.js`、`setup.js`、`extract.js`，重写 `install.js`。
+- npm 构建脚本支持三个平台资产和按平台输出。
+- npm 发布脚本按分片包、平台包、入口包顺序发布。
+
 ## 1.99.1-r3 - 2026-11-29
 
 - 新增 Linux arm64 离线安装包 `rust-portable-v<version>-linux-arm64.tar.gz`。

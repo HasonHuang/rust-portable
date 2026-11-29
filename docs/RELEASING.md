@@ -601,14 +601,41 @@ GitHub Actions 的 `publish` 会自动完成合并。
 
 npm 发布是可选的人工操作。
 npm 发布不属于 Release 流程。
-完整步骤见 `docs/NPM.md`。
+完整步骤见 `docs/NPM-PUBLISHING.md`。
+用户安装说明见 `docs/NPM.md`。
+
+npm 包支持 Windows x64、Linux x64 和 Linux arm64。
+用户使用：
+
+```bash
+npx @ihason/rust-portable setup
+```
+
+安装时不访问 GitHub。
+所有数据来自 npm 分片包。
 
 脚本位置：
 
-- `scripts/npm/build.mjs`：从 `dist` 中的 Windows ZIP 生成 8 个 npm 包。
+- `scripts/npm/build.mjs`：从 `dist` 中的三个平台资产生成 npm 包。
 - `scripts/npm/publish.mjs`：按分片包、平台包、入口包的顺序发布。
+- `scripts/npm/cli.js`：入口包的 `rust-portable` 命令。
+- `scripts/npm/setup.js`：平台包的交互式 setup。
+- `scripts/npm/extract.js`：拼接分片、校验和解压。
+- `scripts/npm/install.js`：`npm install` 的 postinstall。
 
 正常发布时，npm 包版本等于 `VERSION`。
-修订发布时，npm 包版本为 `<VERSION>-r<N>`，例如 `1.99.1-r2`。
-同一 Rust 版本重新发布时使用修订号。
+修订发布时，npm 包版本为 `<VERSION>-r<N>`，例如 `1.99.1-r4`。
+同一 Rust 版本重新发布时使用新的修订号。
 npm 版本不可覆盖。已发布版本有问题时，发布新的修订号。
+
+npm 包使用三个平台资产。
+发布前必须准备：
+
+```text
+dist/rust-portable-v<version>[-r<N>]-windows-x64.zip
+dist/rust-portable-v<version>[-r<N>]-linux-x64.tar.gz
+dist/rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz
+dist/SHA256SUMS
+dist/SHA256SUMS.linux-x64
+dist/SHA256SUMS.linux-arm64
+```
