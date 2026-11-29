@@ -599,8 +599,10 @@ GitHub Actions 的 `publish` 会自动完成合并。
 
 ## 9. npm 发布（可选）
 
-npm 发布是可选的人工操作。
-npm 发布不属于 Release 流程。
+npm 发布默认是可选的人工操作。
+npm 发布默认不属于 Release 流程。
+可以用 `Publish npm` 工作流发布。
+设置仓库变量 `NPM_AUTO_PUBLISH=true` 后，Release 工作流自动调用该工作流。
 完整步骤见 `docs/NPM-PUBLISHING.md`。
 用户安装说明见 `docs/NPM.md`。
 
@@ -639,3 +641,7 @@ dist/SHA256SUMS
 dist/SHA256SUMS.linux-x64
 dist/SHA256SUMS.linux-arm64
 ```
+
+`SHA256SUMS` 可以是合并文件。
+`build.mjs` 按资产名查找 SHA256。
+`SHA256SUMS.linux-*` 不存在时，`build.mjs` 使用 `SHA256SUMS`。

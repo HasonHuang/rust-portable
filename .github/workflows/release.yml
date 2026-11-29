@@ -356,3 +356,20 @@ jobs:
             cat dist/SHA256SUMS
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-npm:
+    name: Publish npm packages
+    needs:
+      - resolve
+      - publish
+    if: needs.resolve.outputs.dry_run != 'true' && needs.resolve.outputs.draft != 'true' && vars.NPM_AUTO_PUBLISH == 'true'
+    uses: ./.github/workflows/publish-npm.yml
+    with:
+      tag: ${{ needs.resolve.outputs.tag }}
+      dry_run: false
+      provenance: true
+    secrets:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    permissions:
+      contents: read
+      id-token: write

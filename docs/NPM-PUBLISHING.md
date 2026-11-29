@@ -10,8 +10,9 @@ npm 包支持：
 - Linux x64
 - Linux arm64
 
-npm 发布是可选的人工操作。
-npm 发布不属于 Release 流程。
+npm 发布默认是单独的操作。
+npm 发布默认不属于 Release 流程。
+维护者可以用 `Publish npm` 工作流发布，也可以在本地发布，或跳过。
 
 用户安装说明见 `docs/NPM.md`。
 
@@ -274,6 +275,8 @@ node scripts/npm/publish.mjs --dry-run --allow-partial
 
 ## 9. 正式发布
 
+### 9.1 本地发布
+
 ```bash
 node scripts/npm/publish.mjs
 ```
@@ -292,6 +295,50 @@ node scripts/npm/publish.mjs
 ```bash
 NPM_PROVENANCE=1 node scripts/npm/publish.mjs
 ```
+
+### 9.2 用 GitHub Actions 发布
+
+仓库包含 `Publish npm` 工作流。
+工作流文件：`.github/workflows/publish-npm.yml`。
+
+工作流执行以下动作：
+
+1. 下载 Release 资产。
+2. 校验 SHA256。
+3. 生成 npm 包。
+4. 按顺序发布。
+
+一次性准备：
+
+1. 创建 npm access token。
+   token 需要发布 `@ihason` scope 的权限。
+   建议使用 automation token，或允许绕过 2FA 的 granular token。
+2. 打开仓库 Settings → Secrets and variables → Actions。
+3. 新增 secret `NPM_TOKEN`。
+4. 可选：新增变量 `NPM_SCOPE`。默认值：`ihason`。
+
+手工发布：
+
+1. 打开 Actions → Publish npm。
+2. 点击 Run workflow。
+3. 输入 Release 标签，例如 `v1.100.0`。
+4. 第一次运行保持 `dry_run=true`。
+5. 检查日志和构建结果。
+6. 再运行一次，设置 `dry_run=false`。
+
+自动发布：
+
+1. 新增仓库变量 `NPM_AUTO_PUBLISH=true`。
+2. 确认 `NPM_TOKEN` 已设置。
+3. 下次 Release 工作流成功后，`publish-npm` 作业自动运行。
+
+自动发布只在 Release 已发布时运行。
+草稿 Release 和 dry run 不触发自动发布。
+工作流使用 `npm` 环境。可以给该环境添加审批规则。
+
+npm 版本不能覆盖。
+发布失败时，修复问题后重新运行工作流。
+工作流会跳过已发布的包。
 
 ## 10. 验证发布
 
@@ -487,6 +534,8 @@ npx @ihason/rust-portable setup
 - [ ] 入口包包含三个平台包。
 - [ ] 平台包包含正确分片。
 - [ ] `node scripts/npm/publish.mjs --dry-run` 通过。
+- [ ] 使用 Actions 时，`NPM_TOKEN` secret 已设置。
+- [ ] `NPM_AUTO_PUBLISH` 变量符合预期。
 
 发布后：
 

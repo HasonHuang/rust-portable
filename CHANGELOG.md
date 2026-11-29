@@ -1,5 +1,11 @@
 # Changelog
 
+## 未发布
+
+- 新增 `Publish npm` 工作流。工作流发布已有 Release 的 npm 包。
+- Release 工作流支持可选自动发布 npm 包。设置仓库变量 `NPM_AUTO_PUBLISH=true` 后启用。
+- `scripts/npm/build.mjs` 支持合并的 `SHA256SUMS`。
+
 ## 1.100.0 - 2026-11-29
 
 - 升级 Rust 到 1.100.0。

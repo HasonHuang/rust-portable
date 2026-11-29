@@ -151,7 +151,7 @@ Required release assets in the asset directory:
   rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz
 
 Checksums:
-  SHA256SUMS
+  SHA256SUMS (Windows, or the merged release file)
   SHA256SUMS.linux-x64
   SHA256SUMS.linux-arm64`);
       process.exit(0);
@@ -223,19 +223,24 @@ function chunkName(key, number) {
 }
 
 function expectedHash(platform, assetName) {
-  const sumsPath = path.join(options.distDir, platform.sumsFile);
-  if (!fs.existsSync(sumsPath)) {
-    fail(`missing checksum file: ${sumsPath}`);
+  const candidates = [...new Set([platform.sumsFile, 'SHA256SUMS'])];
+  const paths = candidates
+    .map((name) => path.join(options.distDir, name))
+    .filter((file) => fs.existsSync(file));
+  if (paths.length === 0) {
+    fail(`missing checksum file: ${candidates.join(' or ')}`);
   }
-  const hash = fs.readFileSync(sumsPath, 'utf8')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .find((line) => line.endsWith(`  ${assetName}`))
-    ?.split(/\s+/)[0];
-  if (!hash || !/^[0-9a-f]{64}$/i.test(hash)) {
-    fail(`${platform.sumsFile} does not contain a valid entry for ${assetName}`);
+  for (const sumsPath of paths) {
+    const hash = fs.readFileSync(sumsPath, 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => line.endsWith(`  ${assetName}`))
+      ?.split(/\s+/)[0];
+    if (hash && /^[0-9a-f]{64}$/i.test(hash)) {
+      return hash.toLowerCase();
+    }
   }
-  return hash.toLowerCase();
+  fail(`no checksum file contains a valid entry for ${assetName}`);
 }
 
 function writeChunkReadme(directory, name, index, count, label) {
