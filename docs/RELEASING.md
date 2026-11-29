@@ -323,6 +323,13 @@ bash scripts/test-linux-docker.sh \
    - RHEL 8/9、Oracle Linux 8/9、CentOS Stream。
    - Debian 12、Ubuntu 22.04/24.04。
 7. 运行 `doctor.sh` 和示例。
+   系统级安装后，普通用户运行示例时用 `--target-dir` 指定可写目录：
+
+   ```bash
+   cargo run --target-dir "$HOME/.cache/rust-portable/hello-target" \
+     --manifest-path /opt/rust-portable/share/rust-portable/shared/examples/hello/Cargo.toml
+   ```
+
 8. 校验 SHA256：
 
 ```bash

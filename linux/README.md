@@ -173,8 +173,13 @@ sudo linux/install.sh --prefix /data/rust
 ## 6. 验证示例
 
 ```bash
-cargo run --manifest-path /opt/rust-portable/share/rust-portable/shared/examples/hello/Cargo.toml
+cargo run --target-dir "$HOME/.cache/rust-portable/hello-target" \
+  --manifest-path /opt/rust-portable/share/rust-portable/shared/examples/hello/Cargo.toml
 ```
+
+`--target-dir` 把编译产物写到用户可写目录。
+系统级安装的前缀属于 root，普通用户不能在前缀内写 `target/`。
+用户级安装时，把 `/opt/rust-portable` 换成 `$HOME/.local/rust-portable`。
 
 预期输出（x64）：
 
