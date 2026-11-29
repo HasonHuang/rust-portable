@@ -309,7 +309,7 @@ provenance 自动生成。
 
 要求：
 
-- npm CLI 11.5.1 或更新版本。
+- npm CLI 11.21.0 或更新版本。
 - Node.js 22.14.0 或更新版本。
 - GitHub 托管运行器。
 - 仓库和包都是公开的。
@@ -324,7 +324,10 @@ provenance 自动生成。
 5. 填写仓库：`rust-portable`。
 6. 填写工作流文件名：`release.yml`。
 7. 填写 Environment name：`npm`。
-8. 保存。
+8. 在 Allowed actions 中选择 `npm publish`。
+   建议同时允许 `npm dist-tag`。
+   默认只允许 `npm stage publish`。
+9. 保存。
 
 `npm` 环境可以添加审批规则。
 审批规则要求发布前人工确认。

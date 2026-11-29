@@ -457,7 +457,7 @@ jobs:
       - name: Update npm for trusted publishing
         run: |
           set -euo pipefail
-          npm install --global npm@^11.5.1
+          npm install --global npm@^11.21.0
           npm --version
 
       - name: Download release assets
