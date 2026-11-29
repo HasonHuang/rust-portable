@@ -604,6 +604,7 @@ npm 发布默认不属于 Release 流程。
 可以使用 Release 工作流的 npm 作业发布。
 设置仓库变量 `NPM_AUTO_PUBLISH=true` 后，Release 工作流自动发布 npm 包。
 npm 发布使用 Trusted Publishing，不保存 token。
+已有 Release 可以使用 `npm_only=true` 和 `npm_tag=<tag>` 单独发布 npm 包。
 完整步骤见 `docs/NPM-PUBLISHING.md`。
 用户安装说明见 `docs/NPM.md`。
 

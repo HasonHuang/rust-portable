@@ -323,7 +323,12 @@ provenance 自动生成。
 4. 填写组织或用户：`HasonHuang`。
 5. 填写仓库：`rust-portable`。
 6. 填写工作流文件名：`release.yml`。
-7. 保存。
+7. 填写 Environment name：`npm`。
+8. 保存。
+
+`npm` 环境可以添加审批规则。
+审批规则要求发布前人工确认。
+如果 npm 配置的 Environment name 为空，删除工作流中的 `environment: npm`。
 
 本项目约 14 个包，全部需要配置：
 
@@ -361,6 +366,24 @@ node scripts/npm/publish.mjs
 1. 给全部包配置 Trusted Publisher。
 2. 新增仓库变量 `NPM_AUTO_PUBLISH=true`。
 3. 发布新 Release。
+
+发布已有 Release 的 npm 包：
+
+1. 打开 Actions → Release。
+2. 点击 Run workflow。
+3. 设置 `npm_only=true`。
+4. 设置 `npm_tag`，例如 `v1.100.0`。
+5. 运行。
+
+`npm_only` 模式执行以下动作：
+
+- 跳过构建和 GitHub Release 发布。
+- 使用默认分支的最新 npm 脚本。
+- 读取标签中的 `VERSION`。
+- 下载该 Release 的资产。
+- 使用 Trusted Publishing 发布 npm 包。
+
+其他输入在 `npm_only` 模式下忽略。
 
 `publish-npm` 作业在 GitHub Release 发布后运行。
 草稿 Release 不运行。

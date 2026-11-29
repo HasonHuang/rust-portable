@@ -22,6 +22,14 @@ on:
         description: 'Build and upload an Actions artifact only; do not create a tag or release'
         type: boolean
         default: false
+      npm_only:
+        description: 'Publish npm packages for an existing release tag; do not build or release'
+        type: boolean
+        default: false
+      npm_tag:
+        description: 'Existing release tag for npm_only, for example v1.100.0'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -41,9 +49,12 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
       draft: ${{ steps.version.outputs.draft }}
       dry_run: ${{ steps.version.outputs.dry_run }}
+      npm_only: ${{ steps.version.outputs.npm_only }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Read the Rust version from VERSION
         id: version
@@ -54,8 +65,50 @@ jobs:
           INPUT_REVISION: ${{ inputs.revision }}
           INPUT_DRAFT: ${{ inputs.draft }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_NPM_ONLY: ${{ inputs.npm_only }}
+          INPUT_NPM_TAG: ${{ inputs.npm_tag }}
         run: |
           set -euo pipefail
+
+          npm_only="${INPUT_NPM_ONLY:-false}"
+          if [ "$npm_only" != "true" ]; then
+            npm_only="false"
+          fi
+
+          if [ "$npm_only" = "true" ]; then
+            tag="$(printf '%s' "${INPUT_NPM_TAG:-}" | tr -d '[:space:]')"
+            if ! [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(r[0-9]+))?$ ]]; then
+              echo "npm_tag must look like v1.100.0 or v1.100.0-r3." >&2
+              exit 1
+            fi
+            version="${BASH_REMATCH[1]}"
+            revision="${BASH_REMATCH[3]}"
+
+            if ! git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
+              echo "Tag $tag does not exist." >&2
+              exit 1
+            fi
+            tag_version="$(git show "$tag:VERSION" | tr -d '\r\n')"
+            if [ "$tag_version" != "$version" ]; then
+              echo "Tag $tag contains VERSION $tag_version, expected $version." >&2
+              exit 1
+            fi
+
+            asset_version="$version"
+            if [ -n "$revision" ]; then
+              asset_version="$version-$revision"
+            fi
+
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "revision=$revision" >> "$GITHUB_OUTPUT"
+            echo "asset_version=$asset_version" >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "draft=false" >> "$GITHUB_OUTPUT"
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+            echo "npm_only=true" >> "$GITHUB_OUTPUT"
+            echo "npm_only mode: publish npm packages for existing tag **$tag**." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
 
           version="$(tr -d '\r\n' < VERSION)"
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -129,11 +182,13 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "draft=$draft" >> "$GITHUB_OUTPUT"
           echo "dry_run=$dry_run" >> "$GITHUB_OUTPUT"
+          echo "npm_only=false" >> "$GITHUB_OUTPUT"
           echo "Release tag **$tag**, Rust $version, asset version $asset_version. Dry run: $dry_run." >> "$GITHUB_STEP_SUMMARY"
 
   build-windows:
     name: Build Windows x64 package
     needs: resolve
+    if: needs.resolve.outputs.npm_only != 'true'
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -184,6 +239,7 @@ jobs:
   build-linux:
     name: Build Linux ${{ matrix.arch }} installer
     needs: resolve
+    if: needs.resolve.outputs.npm_only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -255,7 +311,7 @@ jobs:
       - resolve
       - build-windows
       - build-linux
-    if: needs.resolve.outputs.dry_run != 'true'
+    if: needs.resolve.outputs.dry_run != 'true' && needs.resolve.outputs.npm_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -362,17 +418,36 @@ jobs:
     needs:
       - resolve
       - publish
-    if: needs.resolve.outputs.dry_run != 'true' && needs.resolve.outputs.draft != 'true' && vars.NPM_AUTO_PUBLISH == 'true'
+    if: ${{ always() && (needs.resolve.outputs.npm_only == 'true' || (needs.resolve.outputs.dry_run != 'true' && needs.resolve.outputs.draft != 'true' && needs.publish.result == 'success' && vars.NPM_AUTO_PUBLISH == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    environment: npm
     permissions:
       contents: read
       id-token: write
     steps:
       - name: Check out the release tag
+        if: needs.resolve.outputs.npm_only != 'true'
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve.outputs.tag }}
+
+      # npm_only runs the current scripts against an existing release.
+      # This lets an older tag use new publish logic, such as OIDC.
+      - name: Check out the default branch for npm_only
+        if: needs.resolve.outputs.npm_only == 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Use the release VERSION for npm_only
+        if: needs.resolve.outputs.npm_only == 'true'
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force --quiet origin
+          git show "$TAG:VERSION" > VERSION
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
