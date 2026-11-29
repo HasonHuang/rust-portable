@@ -9,7 +9,7 @@
 //
 // Usage:
 //   node scripts/npm/build.mjs                  # version from VERSION
-//   node scripts/npm/build.mjs r3               # revision package, e.g. 1.99.1-r3
+//   node scripts/npm/build.mjs r3               # revision package, e.g. 1.100.0-r3
 //   node scripts/npm/build.mjs --platform linux-arm64
 //   NPM_SCOPE=ihason node scripts/npm/build.mjs
 //   NPM_SCOPE=ihason NPM_CHUNK_MB=50 node scripts/npm/build.mjs

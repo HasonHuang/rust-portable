@@ -85,14 +85,14 @@ $env:NPM_SCOPE = 'ihason'
 
 npm 包版本来源：
 
-- `VERSION` 文件，例如 `1.99.1`。
+- `VERSION` 文件，例如 `1.100.0`。
 - 可选修订号，例如 `r3`。
 
 对应 npm 版本：
 
 ```text
-正常发布：1.99.1
-修订发布：1.99.1-r3
+正常发布：1.100.0
+修订发布：1.100.0-r3
 ```
 
 npm 版本不能覆盖。
@@ -105,9 +105,9 @@ npm 版本不能覆盖。
 需要以下文件：
 
 ```text
-dist/rust-portable-v1.99.1-r3-windows-x64.zip
-dist/rust-portable-v1.99.1-r3-linux-x64.tar.gz
-dist/rust-portable-v1.99.1-r3-linux-arm64.tar.gz
+dist/rust-portable-v1.100.0-r3-windows-x64.zip
+dist/rust-portable-v1.100.0-r3-linux-x64.tar.gz
+dist/rust-portable-v1.100.0-r3-linux-arm64.tar.gz
 dist/SHA256SUMS
 dist/SHA256SUMS.linux-x64
 dist/SHA256SUMS.linux-arm64
@@ -298,15 +298,15 @@ NPM_PROVENANCE=1 node scripts/npm/publish.mjs
 ### 10.1 检查入口包
 
 ```bash
-npm view @ihason/rust-portable@1.99.1-r3 optionalDependencies
-npm view @ihason/rust-portable@1.99.1-r3 bin
+npm view @ihason/rust-portable@1.100.0-r3 optionalDependencies
+npm view @ihason/rust-portable@1.100.0-r3 bin
 ```
 
 ### 10.2 检查平台包和分片
 
 ```bash
-npm view @ihason/rust-portable-linux-arm64@1.99.1-r3 dependencies
-npm view @ihason/rust-portable-linux-arm64-chunk-01@1.99.1-r3 version
+npm view @ihason/rust-portable-linux-arm64@1.100.0-r3 dependencies
+npm view @ihason/rust-portable-linux-arm64-chunk-01@1.100.0-r3 version
 ```
 
 三个平台包都必须存在：
@@ -322,7 +322,7 @@ npm view @ihason/rust-portable-linux-arm64-chunk-01@1.99.1-r3 version
 在干净的 Windows x64 环境运行：
 
 ```powershell
-npx --yes @ihason/rust-portable@1.99.1-r3 setup --dir C:\rp-test --non-interactive
+npx --yes @ihason/rust-portable@1.100.0-r3 setup --dir C:\rp-test --non-interactive
 ```
 
 检查：
@@ -336,7 +336,7 @@ C:\rp-test\windows\doctor.bat
 在干净的 Linux x64 或 arm64 环境运行：
 
 ```bash
-npx --yes @ihason/rust-portable@1.99.1-r3 setup \
+npx --yes @ihason/rust-portable@1.100.0-r3 setup \
   --non-interactive --user --prefix /tmp/rp-test --install-deps
 ```
 
@@ -357,7 +357,7 @@ npx --yes @ihason/rust-portable@1.99.1-r3 setup \
 ```bash
 mkdir /tmp/rp-npm-install
 cd /tmp/rp-npm-install
-npm install @ihason/rust-portable@1.99.1-r3
+npm install @ihason/rust-portable@1.100.0-r3
 test -f rust-portable/linux/install.sh
 ```
 
@@ -396,7 +396,7 @@ bash rust-portable/linux/install.sh
 错误：
 
 ```text
-[build-npm] missing release asset: dist/rust-portable-v1.99.1-r3-linux-arm64.tar.gz
+[build-npm] missing release asset: dist/rust-portable-v1.100.0-r3-linux-arm64.tar.gz
 ```
 
 处理：
@@ -410,7 +410,7 @@ bash rust-portable/linux/install.sh
 错误：
 
 ```text
-[build-npm] SHA256 mismatch for rust-portable-v1.99.1-r3-linux-arm64.tar.gz
+[build-npm] SHA256 mismatch for rust-portable-v1.100.0-r3-linux-arm64.tar.gz
 ```
 
 原因：
@@ -520,7 +520,7 @@ node scripts/npm/publish.mjs
 ### 14.3 发布后验证
 
 ```bash
-npm view @ihason/rust-portable@1.99.1-r4 optionalDependencies
-npm view @ihason/rust-portable-linux-arm64@1.99.1-r4 dependencies
-npx --yes @ihason/rust-portable@1.99.1-r4 setup --help
+npm view @ihason/rust-portable@1.100.0-r4 optionalDependencies
+npm view @ihason/rust-portable-linux-arm64@1.100.0-r4 dependencies
+npx --yes @ihason/rust-portable@1.100.0-r4 setup --help
 ```

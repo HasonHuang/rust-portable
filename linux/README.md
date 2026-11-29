@@ -8,8 +8,8 @@ Git 仓库不包含组件包。
 组件安装和自检不需要网络。
 系统依赖由本机软件仓库安装。
 
-修订包的文件名包含 `-r<N>`，例如 `rust-portable-v1.99.1-r2-linux-x64.tar.gz`。
-包内 Rust 版本仍是 `1.99.1`。
+修订包的文件名包含 `-r<N>`，例如 `rust-portable-v1.100.0-r2-linux-x64.tar.gz`。
+包内 Rust 版本仍是 `1.100.0`。
 
 ## 1. 适用平台
 
@@ -243,7 +243,7 @@ arm64 的第二行是 `Toolchain: linux / aarch64`。
 
 ```bash
 sudo /opt/rust-portable/share/rust-portable/add-component.sh \
-  /path/to/rust-docs-1.99.1-x86_64-unknown-linux-gnu.tar.xz
+  /path/to/rust-docs-1.100.0-x86_64-unknown-linux-gnu.tar.xz
 ```
 
 建议用 `--sha256` 校验组件包：
@@ -251,7 +251,7 @@ sudo /opt/rust-portable/share/rust-portable/add-component.sh \
 ```bash
 sudo /opt/rust-portable/share/rust-portable/add-component.sh \
   --sha256 <sha256> \
-  /path/to/rust-docs-1.99.1-x86_64-unknown-linux-gnu.tar.xz
+  /path/to/rust-docs-1.100.0-x86_64-unknown-linux-gnu.tar.xz
 ```
 
 组件包来自官方地址或内网镜像：
@@ -399,7 +399,7 @@ sudo restorecon -R /opt/rust-portable
 
 ```bash
 sudo /opt/rust-portable/share/rust-portable/add-component.sh \
-  rust-docs-1.99.1-x86_64-unknown-linux-gnu.tar.xz
+  rust-docs-1.100.0-x86_64-unknown-linux-gnu.tar.xz
 ```
 
 文档位于 `/opt/rust-portable/share/doc/rust/html/index.html`。

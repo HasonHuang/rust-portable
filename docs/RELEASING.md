@@ -6,7 +6,7 @@
 
 版本号保存在仓库根目录的 `VERSION` 文件。
 项目版本号与 Rust 版本号一致。
-例如 Rust 1.99.1 对应项目版本 `1.99.1`。
+例如 Rust 1.100.0 对应项目版本 `1.100.0`。
 格式为 `MAJOR.MINOR.PATCH`。
 
 `VERSION` 是唯一工具链版本来源：
@@ -24,18 +24,18 @@
 
 ```text
 正常发布：v<VERSION>
-打包修订：v<VERSION>-r<N>，例如 v1.99.1-r2
+打包修订：v<VERSION>-r<N>，例如 v1.100.0-r2
 ```
 
 修订包的文件名包含修订号：
 
 ```text
-rust-portable-v1.99.1-r2-windows-x64.zip
-rust-portable-v1.99.1-r2-linux-x64.tar.gz
-rust-portable-v1.99.1-r2-linux-arm64.tar.gz
+rust-portable-v1.100.0-r2-windows-x64.zip
+rust-portable-v1.100.0-r2-linux-x64.tar.gz
+rust-portable-v1.100.0-r2-linux-arm64.tar.gz
 ```
 
-包内 `VERSION` 和 `BUILD-INFO.txt` 的 `Rust version` 仍是 `1.99.1`。
+包内 `VERSION` 和 `BUILD-INFO.txt` 的 `Rust version` 仍是 `1.100.0`。
 `BUILD-INFO.txt` 增加 `Bundle revision: r2`。
 
 修订号只从标签或工作流输入读取，不写入 `VERSION`。
@@ -47,7 +47,7 @@ rust-portable-v1.99.1-r2-linux-arm64.tar.gz
 - `CHANGELOG.md`
 - `shared/VERSIONS.md`（工具链版本变化时）
 
-Git 标签使用 `v` 前缀，例如 `v1.99.1`。
+Git 标签使用 `v` 前缀，例如 `v1.100.0`。
 
 ## 2. 本机构建发布包
 
@@ -68,7 +68,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 输出：
 
 ```text
-dist\rust-portable-v1.99.1-windows-x64.zip
+dist\rust-portable-v1.100.0-windows-x64.zip
 dist\SHA256SUMS
 ```
 
@@ -81,7 +81,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -R
 输出文件名：
 
 ```text
-dist\rust-portable-v1.99.1-r2-windows-x64.zip
+dist\rust-portable-v1.100.0-r2-windows-x64.zip
 ```
 
 脚本会：
@@ -96,7 +96,7 @@ dist\rust-portable-v1.99.1-r2-windows-x64.zip
 `-Version` 可以覆盖输出文件名中的版本，但工具链版本必须与之一致：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -Version 1.99.1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -Version 1.100.0
 ```
 
 保留临时目录以便检查：
@@ -128,7 +128,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\prepare-windows.ps1
 也可以显式指定 Rust 版本：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\prepare-windows.ps1 -RustVersion 1.99.1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\prepare-windows.ps1 -RustVersion 1.100.0
 ```
 
 GitHub Actions 使用同一个脚本准备工具链。
@@ -146,13 +146,13 @@ GitHub Actions 使用同一个脚本准备工具链。
 下载并校验 Rust 官方组件（x64）：
 
 ```bash
-bash scripts/prepare-linux.sh --version 1.99.1 --arch x64
+bash scripts/prepare-linux.sh --version 1.100.0 --arch x64
 ```
 
 下载 arm64 组件：
 
 ```bash
-bash scripts/prepare-linux.sh --version 1.99.1 --arch arm64
+bash scripts/prepare-linux.sh --version 1.100.0 --arch arm64
 ```
 
 `--arch` 省略时使用本机架构。
@@ -160,17 +160,17 @@ bash scripts/prepare-linux.sh --version 1.99.1 --arch arm64
 
 脚本执行以下动作：
 
-1. 下载 `channel-rust-1.99.1.toml` 和 `.sha256`。
+1. 下载 `channel-rust-1.100.0.toml` 和 `.sha256`。
 2. 校验清单 SHA256。
 3. 从清单读取 7 个组件的 `xz_url` 和 `xz_hash`。
-4. 下载组件到 `build/linux-packages/1.99.1/<arch>/`。
+4. 下载组件到 `build/linux-packages/1.100.0/<arch>/`。
 5. 校验每个组件，生成 `SHA256SUMS`。
 
 使用内网 Rust 镜像：
 
 ```bash
 bash scripts/prepare-linux.sh \
-  --version 1.99.1 \
+  --version 1.100.0 \
   --arch x64 \
   --dist-server https://mirror.example.com/rustup
 ```
@@ -178,39 +178,39 @@ bash scripts/prepare-linux.sh \
 然后构建安装包：
 
 ```bash
-bash scripts/build-linux.sh --version 1.99.1 --arch x64
+bash scripts/build-linux.sh --version 1.100.0 --arch x64
 ```
 
 输出：
 
 ```text
-dist/rust-portable-v1.99.1-linux-x64.tar.gz
+dist/rust-portable-v1.100.0-linux-x64.tar.gz
 dist/SHA256SUMS.linux-x64
 ```
 
 arm64：
 
 ```bash
-bash scripts/build-linux.sh --version 1.99.1 --arch arm64
+bash scripts/build-linux.sh --version 1.100.0 --arch arm64
 ```
 
 输出：
 
 ```text
-dist/rust-portable-v1.99.1-linux-arm64.tar.gz
+dist/rust-portable-v1.100.0-linux-arm64.tar.gz
 dist/SHA256SUMS.linux-arm64
 ```
 
 打包修订版：
 
 ```bash
-bash scripts/build-linux.sh --version 1.99.1 --arch x64 --revision r2
+bash scripts/build-linux.sh --version 1.100.0 --arch x64 --revision r2
 ```
 
 输出文件名：
 
 ```text
-dist/rust-portable-v1.99.1-r2-linux-x64.tar.gz
+dist/rust-portable-v1.100.0-r2-linux-x64.tar.gz
 ```
 
 脚本执行以下动作：
@@ -225,13 +225,13 @@ dist/rust-portable-v1.99.1-r2-linux-x64.tar.gz
 跳过自检（只用于调试脚本）：
 
 ```bash
-bash scripts/build-linux.sh --version 1.99.1 --arch x64 --skip-doctor
+bash scripts/build-linux.sh --version 1.100.0 --arch x64 --skip-doctor
 ```
 
 保留临时目录：
 
 ```bash
-bash scripts/build-linux.sh --version 1.99.1 --arch x64 --keep-staging
+bash scripts/build-linux.sh --version 1.100.0 --arch x64 --keep-staging
 ```
 
 离线容器测试：
@@ -239,12 +239,12 @@ bash scripts/build-linux.sh --version 1.99.1 --arch x64 --keep-staging
 ```bash
 # x64，RHEL 系
 bash scripts/test-linux-docker.sh \
-  --bundle dist/rust-portable-v1.99.1-linux-x64.tar.gz \
+  --bundle dist/rust-portable-v1.100.0-linux-x64.tar.gz \
   --arch x64 --image oraclelinux:8 --platform linux/amd64
 
 # arm64，Debian 系
 bash scripts/test-linux-docker.sh \
-  --bundle dist/rust-portable-v1.99.1-linux-arm64.tar.gz \
+  --bundle dist/rust-portable-v1.100.0-linux-arm64.tar.gz \
   --arch arm64 --image debian:12 --platform linux/arm64
 ```
 
@@ -293,7 +293,7 @@ cargo run --manifest-path shared\examples\hello\Cargo.toml
 8. 校验 SHA256：
 
 ```bat
-certutil -hashfile rust-portable-v1.99.1-windows-x64.zip SHA256
+certutil -hashfile rust-portable-v1.100.0-windows-x64.zip SHA256
 ```
 
 输出必须与 `SHA256SUMS` 一致。
@@ -310,11 +310,11 @@ certutil -hashfile rust-portable-v1.99.1-windows-x64.zip SHA256
 
 ```bash
 bash scripts/test-linux-docker.sh \
-  --bundle dist/rust-portable-v1.99.1-linux-x64.tar.gz \
+  --bundle dist/rust-portable-v1.100.0-linux-x64.tar.gz \
   --arch x64 --platform linux/amd64
 
 bash scripts/test-linux-docker.sh \
-  --bundle dist/rust-portable-v1.99.1-linux-arm64.tar.gz \
+  --bundle dist/rust-portable-v1.100.0-linux-arm64.tar.gz \
   --arch arm64 --platform linux/arm64
 ```
 
@@ -338,7 +338,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 输出必须与 `SHA256SUMS` 中对应架构的行一致。
 
-修订版把示例中的 `v1.99.1` 替换为 `v1.99.1-r2`。
+修订版把示例中的 `v1.100.0` 替换为 `v1.100.0-r2`。
 
 ## 4. 提交并打标签
 
@@ -349,10 +349,10 @@ sha256sum -c SHA256SUMS --ignore-missing
 ```bash
 git status
 git add .
-git commit -m "Release v1.99.1"
-git tag -a v1.99.1 -m "rust-portable v1.99.1"
+git commit -m "Release v1.100.0"
+git tag -a v1.100.0 -m "rust-portable v1.100.0"
 git push origin main
-git push origin v1.99.1
+git push origin v1.100.0
 ```
 
 确认 `git status` 中没有工具链目录。
@@ -377,20 +377,20 @@ mv dist/SHA256SUMS.merged dist/SHA256SUMS
 创建草稿：
 
 ```bash
-gh release create v1.99.1 \
-  dist/rust-portable-v1.99.1-windows-x64.zip \
-  dist/rust-portable-v1.99.1-linux-x64.tar.gz \
-  dist/rust-portable-v1.99.1-linux-arm64.tar.gz \
+gh release create v1.100.0 \
+  dist/rust-portable-v1.100.0-windows-x64.zip \
+  dist/rust-portable-v1.100.0-linux-x64.tar.gz \
+  dist/rust-portable-v1.100.0-linux-arm64.tar.gz \
   dist/SHA256SUMS \
-  --title "rust-portable v1.99.1" \
-  --notes-file docs/release-notes/v1.99.1.md \
+  --title "rust-portable v1.100.0" \
+  --notes-file docs/release-notes/v1.100.0.md \
   --draft
 ```
 
 检查资产后发布：
 
 ```bash
-gh release edit v1.99.1 --draft=false
+gh release edit v1.100.0 --draft=false
 ```
 
 ### 5.1 同一 Rust 版本重新打包
@@ -399,13 +399,13 @@ gh release edit v1.99.1 --draft=false
 不修改 `VERSION`，使用 `v<VERSION>-r<N>` 标签：
 
 ```bash
-gh release create v1.99.1-r2 \
-  dist/rust-portable-v1.99.1-r2-windows-x64.zip \
-  dist/rust-portable-v1.99.1-r2-linux-x64.tar.gz \
-  dist/rust-portable-v1.99.1-r2-linux-arm64.tar.gz \
+gh release create v1.100.0-r2 \
+  dist/rust-portable-v1.100.0-r2-windows-x64.zip \
+  dist/rust-portable-v1.100.0-r2-linux-x64.tar.gz \
+  dist/rust-portable-v1.100.0-r2-linux-arm64.tar.gz \
   dist/SHA256SUMS \
-  --title "rust-portable v1.99.1-r2" \
-  --notes-file docs/release-notes/v1.99.1-r2.md \
+  --title "rust-portable v1.100.0-r2" \
+  --notes-file docs/release-notes/v1.100.0-r2.md \
   --draft
 ```
 
@@ -414,11 +414,11 @@ gh release create v1.99.1-r2 \
 只有在必须修复已发布 Release 的资产时，才替换现有资产：
 
 ```bash
-gh release download v1.99.1 -p SHA256SUMS -O dist/SHA256SUMS.existing
+gh release download v1.100.0 -p SHA256SUMS -O dist/SHA256SUMS.existing
 cat dist/SHA256SUMS.existing dist/SHA256SUMS.linux-* > dist/SHA256SUMS
-gh release upload v1.99.1 \
-  dist/rust-portable-v1.99.1-linux-x64.tar.gz \
-  dist/rust-portable-v1.99.1-linux-arm64.tar.gz \
+gh release upload v1.100.0 \
+  dist/rust-portable-v1.100.0-linux-x64.tar.gz \
+  dist/rust-portable-v1.100.0-linux-arm64.tar.gz \
   dist/SHA256SUMS --clobber
 ```
 
@@ -427,7 +427,7 @@ gh release upload v1.99.1 \
 ## 6. Release Notes 模板
 
 ```markdown
-## rust-portable v1.99.1
+## rust-portable v1.100.0
 
 ### 平台
 
@@ -436,8 +436,8 @@ gh release upload v1.99.1 \
 
 ### 工具链
 
-- Rust 1.99.1
-- Cargo 1.99.1
+- Rust 1.100.0
+- Cargo 1.100.0
 - rustup 1.29.2（仅 Windows）
 - MinGW-w64 GCC 16.2.0（仅 Windows）
 - Windows target: x86_64-pc-windows-gnu
@@ -447,12 +447,12 @@ gh release upload v1.99.1 \
 
 ### 资产
 
-- rust-portable-v1.99.1-windows-x64.zip
-- rust-portable-v1.99.1-linux-x64.tar.gz
-- rust-portable-v1.99.1-linux-arm64.tar.gz
+- rust-portable-v1.100.0-windows-x64.zip
+- rust-portable-v1.100.0-linux-x64.tar.gz
+- rust-portable-v1.100.0-linux-arm64.tar.gz
 - SHA256SUMS
 
-修订版把文件名中的 `v1.99.1` 替换为 `v1.99.1-r2`。
+修订版把文件名中的 `v1.100.0` 替换为 `v1.100.0-r2`。
 
 ### 安装（Windows）
 
@@ -496,15 +496,15 @@ gh release upload v1.99.1 \
 **推送标签**
 
 ```bash
-git tag -a v1.99.1 -m "rust-portable v1.99.1"
-git push origin v1.99.1
+git tag -a v1.100.0 -m "rust-portable v1.100.0"
+git push origin v1.100.0
 ```
 
 同一 Rust 版本重新打包：
 
 ```bash
-git tag -a v1.99.1-r2 -m "rust-portable v1.99.1-r2"
-git push origin v1.99.1-r2
+git tag -a v1.100.0-r2 -m "rust-portable v1.100.0-r2"
+git push origin v1.100.0-r2
 ```
 
 标签必须是 `v<VERSION>` 或 `v<VERSION>-r<N>`，否则工作流在第一步失败。
@@ -532,7 +532,7 @@ gh workflow run Release --ref main -f revision=r2 -f dry_run=true
 ```
 
 dry run 会完整执行 Windows 和 Linux 两个架构的工具链准备、打包、自检和 Linux 离线容器测试，但不会改动标签和 Release。
-例如 `v1.99.1` 已手动发布时，dry run 不会产生版本冲突。
+例如 `v1.100.0` 已手动发布时，dry run 不会产生版本冲突。
 产物在对应 run 的 Artifacts 中下载，保留 7 天。
 
 工作流执行：
@@ -549,17 +549,17 @@ dry run 会完整执行 Windows 和 Linux 两个架构的工具链准备、打�
 正常发布的资产名：
 
 ```text
-rust-portable-v1.99.1-windows-x64.zip
-rust-portable-v1.99.1-linux-x64.tar.gz
-rust-portable-v1.99.1-linux-arm64.tar.gz
+rust-portable-v1.100.0-windows-x64.zip
+rust-portable-v1.100.0-linux-x64.tar.gz
+rust-portable-v1.100.0-linux-arm64.tar.gz
 ```
 
 修订发布的资产名：
 
 ```text
-rust-portable-v1.99.1-r2-windows-x64.zip
-rust-portable-v1.99.1-r2-linux-x64.tar.gz
-rust-portable-v1.99.1-r2-linux-arm64.tar.gz
+rust-portable-v1.100.0-r2-windows-x64.zip
+rust-portable-v1.100.0-r2-linux-x64.tar.gz
+rust-portable-v1.100.0-r2-linux-arm64.tar.gz
 ```
 
 工作流启用前，必须先确认：
@@ -624,7 +624,7 @@ npx @ihason/rust-portable setup
 - `scripts/npm/install.js`：`npm install` 的 postinstall。
 
 正常发布时，npm 包版本等于 `VERSION`。
-修订发布时，npm 包版本为 `<VERSION>-r<N>`，例如 `1.99.1-r4`。
+修订发布时，npm 包版本为 `<VERSION>-r<N>`，例如 `1.100.0-r4`。
 同一 Rust 版本重新发布时使用新的修订号。
 npm 版本不可覆盖。已发布版本有问题时，发布新的修订号。
 

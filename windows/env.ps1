@@ -30,7 +30,7 @@ foreach ($item in $required) {
     }
 }
 
-# CI installs a versioned toolchain such as 1.99.1-x86_64-pc-windows-gnu,
+# CI installs a versioned toolchain such as 1.100.0-x86_64-pc-windows-gnu,
 # while a local environment may use the stable-* channel alias.
 $toolchainRoot = Join-Path $rustupHome 'toolchains'
 $toolchainRustc = @(

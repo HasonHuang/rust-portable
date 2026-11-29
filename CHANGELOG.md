@@ -1,7 +1,12 @@
 # Changelog
 
-## 未发布
+## 1.100.0 - 2026-11-29
 
+- 升级 Rust 到 1.100.0。
+- Cargo 为 1.100.0。
+- 包含 Linux arm64 离线安装包和 Debian/Ubuntu 支持。
+- Linux 安装脚本新增交互式安装。无参数且终端可交互时询问安装参数。
+- Linux 示例命令使用 `--target-dir`，支持系统级安装后的普通用户运行。
 - npm 包新增 Linux x64 和 Linux arm64 平台包。
 - npm 入口包新增 `rust-portable` 命令和 `setup` 子命令。
 - `npx @ihason/rust-portable setup` 进入交互式安装，默认值使用推荐值。
@@ -11,6 +16,7 @@
 - 新增 `scripts/npm/cli.js`、`setup.js`、`extract.js`，重写 `install.js`。
 - npm 构建脚本支持三个平台资产和按平台输出。
 - npm 发布脚本按分片包、平台包、入口包顺序发布。
+- 更新 `shared/VERSIONS.md` 中的 1.100.0 组件版本和 SHA256。
 
 ## 1.99.1-r3 - 2026-11-29
 

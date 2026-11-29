@@ -6,7 +6,7 @@ Linux 使用离线安装包。
 
 版本号等于 Rust 版本号。当前版本见 `VERSION`。
 
-同一 Rust 版本的修订包使用标签 `v<version>-r<N>`，例如 `v1.99.1-r2`。
+同一 Rust 版本的修订包使用标签 `v<version>-r<N>`，例如 `v1.100.0-r2`。
 修订包的文件名包含 `-r<N>`，例如 `-r2`。
 只修改打包内容、不升级 Rust 时，使用修订号。
 
@@ -23,7 +23,7 @@ Linux 使用离线安装包。
 | Linux x64（RHEL 系、Debian、Ubuntu） | `rust-portable-v<version>[-r<N>]-linux-x64.tar.gz` |
 | Linux arm64（RHEL 系、Debian、Ubuntu） | `rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz` |
 
-修订包示例：`rust-portable-v1.99.1-r2-windows-x64.zip`。
+修订包示例：`rust-portable-v1.100.0-r2-windows-x64.zip`。
 
 3. 校验压缩包。
 4. 解压压缩包。解压后有一个 `rust-portable/` 目录。
@@ -134,7 +134,7 @@ Linux 安装前缀必须是绝对路径，不能包含空格。
 Windows：
 
 ```bat
-certutil -hashfile rust-portable-v1.99.1-windows-x64.zip SHA256
+certutil -hashfile rust-portable-v1.100.0-windows-x64.zip SHA256
 ```
 
 Linux：
@@ -143,7 +143,7 @@ Linux：
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-示例使用版本 `1.99.1`。按 `VERSION` 替换版本号。
+示例使用版本 `1.100.0`。按 `VERSION` 替换版本号。
 
 Windows 解压路径和 Linux 安装前缀不能包含空格。
 `BUILD-INFO.txt` 记录版本、构建时间、Rust 版本和平台信息。
@@ -329,10 +329,10 @@ Linux 安装前缀不能包含空格。
 
 ```bash
 # x86_64
-tar -xzf rust-portable-v1.99.1-linux-x64.tar.gz
+tar -xzf rust-portable-v1.100.0-linux-x64.tar.gz
 
 # aarch64
-tar -xzf rust-portable-v1.99.1-linux-arm64.tar.gz
+tar -xzf rust-portable-v1.100.0-linux-arm64.tar.gz
 
 cd rust-portable
 ```
@@ -455,7 +455,7 @@ arm64 的第二行是 `Toolchain: linux / aarch64`。
 ```bash
 sudo /opt/rust-portable/share/rust-portable/add-component.sh \
   --sha256 <官方SHA256> \
-  rust-docs-1.99.1-x86_64-unknown-linux-gnu.tar.xz
+  rust-docs-1.100.0-x86_64-unknown-linux-gnu.tar.xz
 ```
 
 arm64 使用 `aarch64-unknown-linux-gnu` 的组件包。

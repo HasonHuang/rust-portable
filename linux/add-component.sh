@@ -37,7 +37,7 @@ Options:
 
 Example:
   sudo /opt/rust-portable/share/rust-portable/add-component.sh \
-    rust-docs-1.99.1-x86_64-unknown-linux-gnu.tar.xz
+    rust-docs-1.100.0-x86_64-unknown-linux-gnu.tar.xz
 
 Use the aarch64-unknown-linux-gnu archive on an aarch64 machine.
 EOF

@@ -1,12 +1,12 @@
 # 版本与来源
 
-采集日期：2026-11-02
+采集日期：2026-11-29
 
 ## 发布包版本
 
-- rust-portable：1.99.1
+- rust-portable：1.100.0
 - 项目版本号与 Rust 版本号一致。
-- 同一 Rust 版本的修订包使用 `v1.99.1-r<N>` 标签，包内 Rust 版本不变。
+- 同一 Rust 版本的修订包使用 `v1.100.0-r<N>` 标签，包内 Rust 版本不变。
 
 ## 平台范围
 
@@ -16,13 +16,14 @@
 - Linux 最低要求：glibc 2.17、kernel 3.2。
 - Linux 验证环境：
   - Oracle Linux 8.10 x86_64（glibc 2.28、kernel 4.18）。
-  - arm64 目标验证环境：Debian 12（CI 容器测试）。
+  - Debian 12 arm64（CI 容器测试）。
+  - AlmaLinux 10.1 arm64（本次发布前本地验证）。
 
 ## Windows 已安装工具链
 
 ```text
-rustc 1.99.1 (58cf8f9c3 2026-10-13)
-cargo 1.99.1 (5f94df478 2026-08-27)
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+cargo 1.100.0 (3acc79c0c 2026-11-05)
 rustup 1.29.2 (d8c92c676 2026-10-21)
 default host: x86_64-pc-windows-gnu
 default toolchain: stable-x86_64-pc-windows-gnu
@@ -62,14 +63,14 @@ Runtime library: MSVCRT
 Linux 包使用 Rust 官方独立安装器。
 Linux 包不使用 rustup。
 
-组件版本与 Rust 1.99.1 发布一致：
+组件版本与 Rust 1.100.0 发布一致：
 
 ```text
-rustc 1.99.1 (58cf8f9c3 2026-10-13)
-cargo 1.99.1 (5f94df478 2026-08-27)
-rustfmt 1.10.0-stable (58cf8f9c35 2026-10-13)
-clippy 0.1.99 (58cf8f9c35 2026-10-13)
-rust-analyzer 1.99.1 (58cf8f9 2026-10-13)
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+cargo 1.100.0 (3acc79c0c 2026-11-05)
+rustfmt 1.11.0-stable (0ef1bc3860 2026-11-09)
+clippy 0.1.100 (0ef1bc3860 2026-11-09)
+rust-analyzer 1.100.0 (0ef1bc3 2026-11-09)
 default target: x86_64-unknown-linux-gnu
 ```
 
@@ -144,7 +145,7 @@ windows\cargo\bin\rustup.exe component add rustfmt clippy rust-analyzer rust-src
 windows\cargo\bin\rustup.exe set profile minimal
 ```
 
-> `<VERSION>` 取包内 `VERSION` 文件中的 Rust 版本，例如 `1.99.1`。
+> `<VERSION>` 取包内 `VERSION` 文件中的 Rust 版本，例如 `1.100.0`。
 > 不要写成 `stable`，否则会安装当时的最新 stable，而不是发布版本。
 
 > 为了控制体积，没有安装 `llvm-tools`、`rust-docs`、`rust-analysis`。
@@ -154,11 +155,11 @@ windows\cargo\bin\rustup.exe set profile minimal
 
 ### 发布清单
 
-- URL: <https://static.rust-lang.org/dist/channel-rust-1.99.1.toml>
+- URL: <https://static.rust-lang.org/dist/channel-rust-1.100.0.toml>
 - SHA256:
 
 ```text
-fb152be80975c194aa5fc684b2aec3a6e14e2b855efe2faa4e5f8ae6e590f463
+3051e859570f64a8c5acb9d09e87425db52c7d97287c67e8f6d57d7d34ef9258
 ```
 
 `scripts/prepare-linux.sh` 读取该清单，并按 `--arch` 选择 `x86_64-unknown-linux-gnu` 或 `aarch64-unknown-linux-gnu` 的 xz 包。
@@ -167,31 +168,31 @@ fb152be80975c194aa5fc684b2aec3a6e14e2b855efe2faa4e5f8ae6e590f463
 
 | 组件 | 文件 | SHA256 |
 | --- | --- | --- |
-| rustc | `rustc-1.99.1-x86_64-unknown-linux-gnu.tar.xz` | `2ff05ff9c08a90861e7f6e4065b40a8b87463b4576186fd613871c3e37f2091f` |
-| cargo | `cargo-1.99.1-x86_64-unknown-linux-gnu.tar.xz` | `53f3521949404d595efb06a55c12c5658d4ed1c75566f33d3d514eaebe70bd8a` |
-| rust-std | `rust-std-1.99.1-x86_64-unknown-linux-gnu.tar.xz` | `109b074225bf5b9ea3820890876bfdf4ed161adbfaf94b2b4b5984c85ee5d958` |
-| rust-src | `rust-src-1.99.1.tar.xz` | `e485a88c45db546b73571df7bebfcb4454ba4fb552c492e25fc5b00eeb5bf22d` |
-| rustfmt | `rustfmt-1.99.1-x86_64-unknown-linux-gnu.tar.xz` | `e3b36c4c7ec3486c059d8067ff48787676612007123aad7a4e8ec12c48ee9ba2` |
-| clippy | `clippy-1.99.1-x86_64-unknown-linux-gnu.tar.xz` | `458339712a058e52cc4522ff9ef8b59cd1ea1340312216cd94194c464a3f6dc5` |
-| rust-analyzer | `rust-analyzer-1.99.1-x86_64-unknown-linux-gnu.tar.xz` | `5f2613d62003fc8cbe788d4ae409359c91c241ba248adbefe032df8bb77357bf` |
+| rustc | `rustc-1.100.0-x86_64-unknown-linux-gnu.tar.xz` | `f1d0b1dec81dab6f523cd098507763487b0d4bd7fd2c87582f154128719be03b` |
+| cargo | `cargo-1.100.0-x86_64-unknown-linux-gnu.tar.xz` | `7e29ce07d7c6e92d1826870575ba27d57fff6cb3e754aa57d99099cb88fab35d` |
+| rust-std | `rust-std-1.100.0-x86_64-unknown-linux-gnu.tar.xz` | `4591b6486594ded52ecd6135db95bf9355bbd3ca7a380888b141528bbcf9a5d4` |
+| rust-src | `rust-src-1.100.0.tar.xz` | `107afa7819b500c573b21a160b08f1a20bc2dfd99550717e1ffbbdb09da7ec6e` |
+| rustfmt | `rustfmt-1.100.0-x86_64-unknown-linux-gnu.tar.xz` | `4c9389e4722b16499e5d47d89837ec84a4ef755f105ed2a84c038156064e01ab` |
+| clippy | `clippy-1.100.0-x86_64-unknown-linux-gnu.tar.xz` | `0d18df3bff6c852ef8243727fed075ecb33dbf93b8ab8c138c2f45e3f270102a` |
+| rust-analyzer | `rust-analyzer-1.100.0-x86_64-unknown-linux-gnu.tar.xz` | `eecc8bc9a73c8b543c3cbf634200cc96887dc466acac56d61861b17d8b1a5674` |
 
 官方文件位于：
 
 ```text
-https://static.rust-lang.org/dist/2026-10-15/<file>
+https://static.rust-lang.org/dist/2026-11-12/<file>
 ```
 
 上表为 x64 文件。
 arm64 使用 `aarch64-unknown-linux-gnu` 的同名文件，SHA256 不同。
-`rust-src-1.99.1.tar.xz` 与架构无关，两个包共用。
+`rust-src-1.100.0.tar.xz` 与架构无关，两个包共用。
 
 ### 安装命令
 
 官方组件的安装方式：
 
 ```bash
-tar -xJf rustc-1.99.1-x86_64-unknown-linux-gnu.tar.xz -C /tmp
-bash /tmp/rustc-1.99.1-x86_64-unknown-linux-gnu/install.sh \
+tar -xJf rustc-1.100.0-x86_64-unknown-linux-gnu.tar.xz -C /tmp
+bash /tmp/rustc-1.100.0-x86_64-unknown-linux-gnu/install.sh \
   --prefix=/opt/rust-portable --disable-ldconfig
 ```
 
@@ -199,16 +200,12 @@ bash /tmp/rustc-1.99.1-x86_64-unknown-linux-gnu/install.sh \
 
 ## 验证记录
 
-- `windows\doctor.bat`：rustc/cargo/rustfmt/clippy/rust-analyzer/gcc/g++ 检查通过。
-- 临时 Cargo 项目编译并运行通过。
-- C / C++ 程序编译运行通过。
-- Rust 经 `cc` crate 编译并链接本地 C 代码通过。
-- 便携包在无空格路径下复制、迁移和卸载通过。
-- 含空格路径会被 Windows 启动脚本明确拒绝（MinGW GCC 的内部限制）。
-- Linux：7 个组件的 SHA256 与官方发布清单一致。
-- Linux：Oracle Linux 8.10 x86_64 离线容器中安装成功。
+- Linux：7 个组件的 SHA256 与官方 1.100.0 发布清单一致。
+- Linux：AlmaLinux 10.1 arm64 中 Rust 1.100.0 离线安装、`doctor.sh` 和示例通过。
 - Linux：rustc、cargo、rustfmt、clippy、rust-analyzer 均可运行。
-- Linux：`cargo new` 和 `cargo metadata` 在 `CARGO_NET_OFFLINE=true` 下通过。
-- Linux：`add-component.sh` 补装 rustfmt 通过。
-- Linux：`uninstall.sh` 删除前缀和 `/etc/profile.d/rust-portable.sh` 通过。
-- Linux：完整 `doctor.sh`（含 gcc 编译和链接）由 GitHub Actions 的 Oracle Linux 8 容器测试覆盖。
+- Linux：`cargo new`、`cargo metadata` 和示例在 `CARGO_NET_OFFLINE=true` 下通过。
+- Linux：`add-component.sh` 和 `uninstall.sh` 通过。
+- Linux：x64 和 arm64 的离线容器测试由 GitHub Actions 在发布时执行。
+- Windows：`doctor.bat`、临时 Rust 项目、C/C++ 编译和示例由 GitHub Actions 在发布时执行。
+- Windows：便携包在无空格路径下复制、迁移和卸载通过。
+- 含空格路径会被 Windows 启动脚本明确拒绝（MinGW GCC 的内部限制）。
