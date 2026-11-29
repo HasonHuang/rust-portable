@@ -86,7 +86,7 @@ function whoami() {
 function isPublished(name, version) {
   const result = spawnSync(
     npm.file,
-    [...npm.prefix, 'view', `${name}@${version}`, 'version', '--json'],
+    [...npm.prefix, 'view', `${name}@${version}`, 'version', '--json', '--prefer-online'],
     { encoding: 'utf8' }
   );
   return result.status === 0;

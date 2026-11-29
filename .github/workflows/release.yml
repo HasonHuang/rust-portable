@@ -518,7 +518,15 @@ jobs:
           PKG_VERSION: ${{ needs.resolve.outputs.asset_version }}
         run: |
           set -euo pipefail
-          npm view "@${NPM_SCOPE}/rust-portable@${PKG_VERSION}" version
+          for attempt in $(seq 1 20); do
+            if npm view "@${NPM_SCOPE}/rust-portable@${PKG_VERSION}" version --prefer-online 2>/dev/null; then
+              exit 0
+            fi
+            echo "Package is not visible yet (attempt $attempt/20). Retrying in 15 seconds."
+            sleep 15
+          done
+          echo "Package is still not visible after 5 minutes." >&2
+          exit 1
 
       - name: Write npm job summary
         if: ${{ always() }}
