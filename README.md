@@ -42,7 +42,9 @@ Linux 使用离线安装包。
 2. 安装系统依赖。RHEL 系使用 `sudo dnf install -y gcc gcc-c++ make tar xz findutils`。
    Debian 和 Ubuntu 使用 `sudo apt-get update && sudo apt-get install -y gcc g++ make tar xz-utils findutils`。
 3. 系统级安装：`sudo linux/install.sh`。默认前缀为 `/opt/rust-portable`。
+   无参数时脚本交互式询问参数。
 4. 用户级安装：`linux/install.sh`。默认前缀为 `~/.local/rust-portable`。
+   非交互式安装使用 `--non-interactive`。
 5. 打开新终端，或运行 `. /opt/rust-portable/share/rust-portable/env.sh`。
 6. 运行 `/opt/rust-portable/share/rust-portable/doctor.sh`。
 
@@ -299,21 +301,47 @@ tar -xzf rust-portable-v1.99.1-linux-arm64.tar.gz
 cd rust-portable
 ```
 
-系统级安装：
+系统级和用户级安装使用同一个脚本。
+脚本根据运行用户选择默认值：
 
-```bash
-sudo linux/install.sh
-```
+- root 或 `sudo`：系统级安装。推荐前缀 `/opt/rust-portable`。
+- 普通用户：用户级安装。推荐前缀 `~/.local/rust-portable`。
 
-默认前缀：`/opt/rust-portable`。
-
-用户级安装：
+没有参数运行，且终端可交互时，脚本进入交互式安装：
 
 ```bash
 linux/install.sh
 ```
 
-默认前缀：`~/.local/rust-portable`。
+`sudo linux/install.sh` 也进入交互式安装。
+没有终端时，脚本使用默认值。
+
+交互式安装询问以下内容。直接回车使用推荐值：
+
+1. 安装类型。普通用户可以选择用户级或系统级。
+   非 root 用户选择系统级时，脚本提示用 `sudo` 重新运行。
+2. 安装前缀。
+3. 是否安装缺失的系统工具。
+4. 是否配置 PATH。
+5. 是否运行自检。
+
+非交互式系统级安装：
+
+```bash
+sudo linux/install.sh --non-interactive
+```
+
+非交互式用户级安装：
+
+```bash
+linux/install.sh --non-interactive
+```
+
+显式指定参数时，脚本不提问：
+
+```bash
+sudo linux/install.sh --prefix /opt/rust-portable --no-path --skip-doctor
+```
 
 安装参数：
 
@@ -324,6 +352,8 @@ linux/install.sh
 | `--install-deps` | 用 dnf、yum 或 apt-get 安装 gcc、g++、make、tar、xz、findutils |
 | `--force` | 允许非空前缀或不同版本 |
 | `--skip-doctor` | 安装后不运行自检 |
+| `--interactive` | 强制交互式安装，需要终端 |
+| `--non-interactive` | 不提问，使用参数和默认值 |
 
 ### 3.4 激活环境
 

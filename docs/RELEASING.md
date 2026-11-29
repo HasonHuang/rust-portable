@@ -465,9 +465,11 @@ gh release upload v1.99.1 \
 
 1. 下载与 `uname -m` 对应的资产，解压到不含空格的路径。
 2. 安装依赖：
-   - RHEL 系：`sudo dnf install -y gcc gcc-c++ make`。
-   - Debian/Ubuntu：`sudo apt-get update && sudo apt-get install -y gcc g++ make`。
-3. 系统级安装：`sudo linux/install.sh`。
+   - RHEL 系：`sudo dnf install -y gcc gcc-c++ make tar xz findutils`。
+   - Debian/Ubuntu：`sudo apt-get update && sudo apt-get install -y gcc g++ make tar xz-utils findutils`。
+3. 安装：`linux/install.sh`。
+   没有参数且终端可交互时，脚本询问安装参数并给出推荐默认值。
+   系统级非交互式安装：`sudo linux/install.sh --non-interactive`。
 4. 打开新终端。
 5. 运行 `/opt/rust-portable/share/rust-portable/doctor.sh`。
 

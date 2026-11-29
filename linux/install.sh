@@ -13,6 +13,9 @@ CONFIGURE_PATH=1
 INSTALL_DEPS=0
 FORCE=0
 RUN_DOCTOR=1
+INTERACTIVE_MODE="auto"
+INTERACTIVE=0
+ORIGINAL_ARGS=$#
 
 log() {
     printf '[rust-portable] %s\n' "$*"
@@ -25,6 +28,94 @@ warn() {
 die() {
     printf '[rust-portable] ERROR: %s\n' "$*" >&2
     exit 1
+}
+
+ask() {
+    local prompt="$1"
+    local default="$2"
+    local answer
+    printf '%s [%s]: ' "$prompt" "$default" >&2
+    IFS= read -r answer || answer=""
+    printf '%s' "${answer:-$default}"
+}
+
+ask_yes_no() {
+    local prompt="$1"
+    local default="$2"
+    local hint answer
+    case "$default" in
+        y|Y) hint="Y/n" ;;
+        *) hint="y/N" ;;
+    esac
+    printf '%s [%s]: ' "$prompt" "$hint" >&2
+    IFS= read -r answer || answer=""
+    answer="${answer:-$default}"
+    case "$answer" in
+        y|Y|yes|YES) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+run_interactive_setup() {
+    local default_prefix=""
+    local answer
+    local missing=0
+    local tool
+
+    printf '\n' >&2
+    printf 'Interactive installation setup\n' >&2
+    printf 'Press Enter to use the value in brackets.\n\n' >&2
+
+    if [ -z "$PREFIX" ]; then
+        if [ "$(id -u)" -eq 0 ]; then
+            default_prefix="/opt/rust-portable"
+            printf 'Install type: system-level (running as root)\n' >&2
+        else
+            [ -n "${HOME:-}" ] || die "HOME is not set; use --prefix"
+            printf 'Install type:\n' >&2
+            printf '  1) user-level   (%s/.local/rust-portable) [recommended]\n' "$HOME" >&2
+            printf '  2) system-level (/opt/rust-portable, needs root)\n' >&2
+            printf 'Select [1]: ' >&2
+            IFS= read -r answer || answer=""
+            case "${answer:-1}" in
+                1) default_prefix="$HOME/.local/rust-portable" ;;
+                2) die "system-level install needs root. Run: sudo $SCRIPT_DIR/install.sh" ;;
+                *) die "invalid selection: $answer" ;;
+            esac
+        fi
+        PREFIX="$(ask "Install prefix" "$default_prefix")"
+    fi
+
+    if [ "$INSTALL_DEPS" -eq 0 ]; then
+        for tool in gcc g++ make tar xz find; do
+            if ! command -v "$tool" >/dev/null 2>&1; then
+                missing=1
+                break
+            fi
+        done
+        if [ "$missing" -eq 1 ] \
+            && ask_yes_no "Install missing system tools automatically" "y"; then
+            INSTALL_DEPS=1
+        fi
+    fi
+
+    if [ "$CONFIGURE_PATH" -eq 1 ]; then
+        if ask_yes_no "Configure PATH for future shells" "y"; then
+            CONFIGURE_PATH=1
+        else
+            CONFIGURE_PATH=0
+        fi
+    fi
+
+    if [ "$RUN_DOCTOR" -eq 1 ]; then
+        if ask_yes_no "Run the self-check after installation" "y"; then
+            RUN_DOCTOR=1
+        else
+            RUN_DOCTOR=0
+        fi
+    fi
+
+    printf '\n' >&2
 }
 
 usage() {
@@ -40,7 +131,13 @@ Options:
   --install-deps   Install gcc, g++, make, tar, xz and findutils when missing.
   --force          Allow a non-empty prefix or a different installed version.
   --skip-doctor    Do not run the self-check after installation.
+  --interactive    Ask for the install options. A terminal is required.
+  --non-interactive
+                   Do not ask for options. Use the options and defaults.
   -h, --help       Show this help.
+
+When the script has no options and stdin is a terminal, it asks for the
+install options. Press Enter to accept the recommended value.
 EOF
 }
 
@@ -71,6 +168,14 @@ while [ $# -gt 0 ]; do
             RUN_DOCTOR=0
             shift
             ;;
+        --interactive)
+            INTERACTIVE_MODE="yes"
+            shift
+            ;;
+        --non-interactive)
+            INTERACTIVE_MODE="no"
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -80,6 +185,15 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
+
+if [ "$INTERACTIVE_MODE" = "auto" ]; then
+    if [ "$ORIGINAL_ARGS" -eq 0 ] && [ -t 0 ]; then
+        INTERACTIVE=1
+    fi
+elif [ "$INTERACTIVE_MODE" = "yes" ]; then
+    [ -t 0 ] || die "--interactive needs a terminal"
+    INTERACTIVE=1
+fi
 
 [ "$(uname -s)" = "Linux" ] || die "this installer supports Linux only"
 HOST_MACHINE="$(uname -m)"
@@ -138,6 +252,10 @@ done
 set -- "$PACKAGES_DIR"/*.tar.xz
 [ -e "$1" ] || die "the package is incomplete: no component archives in linux/packages"
 set --
+
+if [ "$INTERACTIVE" -eq 1 ]; then
+    run_interactive_setup
+fi
 
 PACKAGE_MANAGER=""
 DEP_PACKAGES=()
@@ -259,10 +377,20 @@ if [ -e "$PREFIX" ] && [ ! -d "$PREFIX" ]; then
 fi
 if [ -d "$PREFIX" ] && [ -n "$(ls -A "$PREFIX" 2>/dev/null)" ]; then
     if [ -z "$INSTALLED_VERSION" ] && [ "$FORCE" -ne 1 ]; then
-        die "the prefix is not empty and is not a rust-portable installation: $PREFIX. Use --force or another --prefix."
+        if [ "$INTERACTIVE" -eq 1 ] \
+            && ask_yes_no "The prefix is not empty and is not a rust-portable installation. Continue" "n"; then
+            FORCE=1
+        else
+            die "the prefix is not empty and is not a rust-portable installation: $PREFIX. Use --force or another --prefix."
+        fi
     fi
     if [ -n "$INSTALLED_VERSION" ] && [ "$INSTALLED_VERSION" != "$VERSION" ] && [ "$FORCE" -ne 1 ]; then
-        die "the prefix contains rust-portable $INSTALLED_VERSION; use --force to replace it with $VERSION."
+        if [ "$INTERACTIVE" -eq 1 ] \
+            && ask_yes_no "The prefix contains rust-portable $INSTALLED_VERSION. Replace it with $VERSION" "n"; then
+            FORCE=1
+        else
+            die "the prefix contains rust-portable $INSTALLED_VERSION; use --force to replace it with $VERSION."
+        fi
     fi
 fi
 
