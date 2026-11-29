@@ -4,8 +4,9 @@ set -euo pipefail
 
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 BUNDLE=""
-IMAGE="oraclelinux:8"
-PLATFORM="linux/amd64"
+ARCH=""
+IMAGE=""
+PLATFORM=""
 KEEP_IMAGE=0
 
 log() {
@@ -25,8 +26,10 @@ Install the Linux archive in a container and run the offline checks.
 
 Options:
   --bundle FILE     Installer archive to test. Required.
-  --image IMAGE     Container image. Default: oraclelinux:8
-  --platform NAME   Docker platform. Default: linux/amd64
+  --arch ARCH       Bundle architecture: x64 or arm64. Default: x64
+  --image IMAGE     Container image.
+                    Default: oraclelinux:8 for x64, debian:12 for arm64
+  --platform NAME   Docker platform. Default: linux/amd64 or linux/arm64
   --keep-image      Keep the test image after the run.
   -h, --help        Show this help.
 EOF
@@ -41,6 +44,15 @@ while [ $# -gt 0 ]; do
             ;;
         --bundle=*)
             BUNDLE="${1#*=}"
+            shift
+            ;;
+        --arch)
+            [ $# -ge 2 ] || die "--arch needs a value"
+            ARCH="$2"
+            shift 2
+            ;;
+        --arch=*)
+            ARCH="${1#*=}"
             shift
             ;;
         --image)
@@ -77,6 +89,32 @@ done
 
 [ -n "$BUNDLE" ] || die "--bundle is required"
 [ -f "$BUNDLE" ] || die "file not found: $BUNDLE"
+
+if [ -z "$ARCH" ]; then
+    case "$(basename -- "$BUNDLE")" in
+        *-linux-arm64.tar.gz) ARCH="arm64" ;;
+        *-linux-x64.tar.gz) ARCH="x64" ;;
+        *) ARCH="x64" ;;
+    esac
+fi
+case "$ARCH" in
+    x64|amd64|x86_64)
+        ARCH="x64"
+        DEFAULT_IMAGE="oraclelinux:8"
+        DEFAULT_PLATFORM="linux/amd64"
+        ;;
+    arm64|aarch64)
+        ARCH="arm64"
+        DEFAULT_IMAGE="debian:12"
+        DEFAULT_PLATFORM="linux/arm64"
+        ;;
+    *)
+        die "invalid arch: $ARCH. Use x64 or arm64."
+        ;;
+esac
+[ -n "$IMAGE" ] || IMAGE="$DEFAULT_IMAGE"
+[ -n "$PLATFORM" ] || PLATFORM="$DEFAULT_PLATFORM"
+
 command -v docker >/dev/null 2>&1 || die "docker is required"
 
 BUNDLE="$(cd -- "$(dirname -- "$BUNDLE")" && pwd -P)/$(basename -- "$BUNDLE")"
@@ -100,8 +138,13 @@ RUN if command -v dnf >/dev/null 2>&1; then \\
         dnf install -y gcc gcc-c++ make tar xz shadow-utils findutils && dnf clean all; \\
     elif command -v microdnf >/dev/null 2>&1; then \\
         microdnf install -y gcc gcc-c++ make tar xz shadow-utils findutils && microdnf clean all; \\
+    elif command -v apt-get >/dev/null 2>&1; then \\
+        apt-get update && \\
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+            gcc g++ make tar xz-utils passwd findutils && \\
+        rm -rf /var/lib/apt/lists/*; \\
     else \\
-        echo "no dnf or microdnf" >&2; exit 1; \\
+        echo "no dnf, microdnf or apt-get" >&2; exit 1; \\
     fi
 RUN useradd -m tester
 EOF

@@ -6,7 +6,8 @@ REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 VERSION=""
 DIST_SERVER="https://static.rust-lang.org"
 OUTPUT_DIR=""
-TARGET_HOST="x86_64-unknown-linux-gnu"
+ARCH=""
+TARGET_HOST=""
 
 COMPONENT_NAMES=(
     rustc
@@ -35,14 +36,16 @@ usage() {
     cat <<'EOF'
 Usage: scripts/prepare-linux.sh [options]
 
-Download and verify the official Rust components for Linux x64.
+Download and verify the official Rust components for Linux.
 
 Options:
   --version VERSION    Rust version. Default: read the VERSION file.
+  --arch ARCH          Target architecture: x64 or arm64.
+                       Default: the architecture of this machine.
   --dist-server URL    Rust distribution server.
                        Default: https://static.rust-lang.org
   --output-dir DIR     Download directory.
-                       Default: build/linux-packages/<version>
+                       Default: build/linux-packages/<version>/<arch>
   -h, --help           Show this help.
 EOF
 }
@@ -65,6 +68,15 @@ while [ $# -gt 0 ]; do
             ;;
         --dist-server=*)
             DIST_SERVER="${1#*=}"
+            shift
+            ;;
+        --arch)
+            [ $# -ge 2 ] || die "--arch needs a value"
+            ARCH="$2"
+            shift 2
+            ;;
+        --arch=*)
+            ARCH="${1#*=}"
             shift
             ;;
         --output-dir)
@@ -91,8 +103,29 @@ if [ -z "$VERSION" ]; then
 fi
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid Rust version: $VERSION"
 
+if [ -z "$ARCH" ]; then
+    case "$(uname -m)" in
+        x86_64|amd64) ARCH="x64" ;;
+        aarch64|arm64) ARCH="arm64" ;;
+        *) die "cannot detect a supported architecture; use --arch x64 or --arch arm64" ;;
+    esac
+fi
+case "$ARCH" in
+    x64|amd64|x86_64)
+        ARCH="x64"
+        TARGET_HOST="x86_64-unknown-linux-gnu"
+        ;;
+    arm64|aarch64)
+        ARCH="arm64"
+        TARGET_HOST="aarch64-unknown-linux-gnu"
+        ;;
+    *)
+        die "invalid arch: $ARCH. Use x64 or arm64."
+        ;;
+esac
+
 if [ -z "$OUTPUT_DIR" ]; then
-    OUTPUT_DIR="$REPO_ROOT/build/linux-packages/$VERSION"
+    OUTPUT_DIR="$REPO_ROOT/build/linux-packages/$VERSION/$ARCH"
 fi
 mkdir -p "$OUTPUT_DIR"
 
@@ -215,6 +248,8 @@ LC_ALL=C sort -k 2 "$SUMS_TMP" > "$OUTPUT_DIR/SHA256SUMS"
 rm -f "$SUMS_TMP" "$COMPONENTS_FILE"
 
 log "Rust $VERSION components are ready."
+log "  Architecture: $ARCH"
+log "  Target: $TARGET_HOST"
 log "  Directory: $OUTPUT_DIR"
 log "  Components: $COUNT"
 log "  Checksums: $OUTPUT_DIR/SHA256SUMS"

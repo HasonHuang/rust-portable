@@ -37,7 +37,7 @@ Options:
   --prefix DIR     Install to DIR. Default: /opt/rust-portable for root,
                    $HOME/.local/rust-portable for a normal user.
   --no-path        Do not change /etc/profile.d or user shell files.
-  --install-deps   Install gcc, g++, make, tar and xz when missing.
+  --install-deps   Install gcc, g++, make, tar, xz and findutils when missing.
   --force          Allow a non-empty prefix or a different installed version.
   --skip-doctor    Do not run the self-check after installation.
   -h, --help       Show this help.
@@ -82,9 +82,17 @@ while [ $# -gt 0 ]; do
 done
 
 [ "$(uname -s)" = "Linux" ] || die "this installer supports Linux only"
-case "$(uname -m)" in
-    x86_64|amd64) ;;
-    *) die "this installer supports x86_64 only, got $(uname -m)" ;;
+HOST_MACHINE="$(uname -m)"
+case "$HOST_MACHINE" in
+    x86_64|amd64)
+        RUST_TARGET="x86_64-unknown-linux-gnu"
+        ;;
+    aarch64|arm64)
+        RUST_TARGET="aarch64-unknown-linux-gnu"
+        ;;
+    *)
+        die "unsupported architecture: $HOST_MACHINE. Supported: x86_64, aarch64"
+        ;;
 esac
 
 GLIBC_VERSION="$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{ print $2 }')"
@@ -99,6 +107,29 @@ fi
 VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid VERSION: $VERSION"
 
+# Read the target from the package metadata, or from the component names.
+BUNDLE_TARGET=""
+if [ -f "$BUNDLE_ROOT/BUILD-INFO.txt" ]; then
+    BUNDLE_TARGET="$(awk '/^Rust target:/ { print $3; exit }' "$BUNDLE_ROOT/BUILD-INFO.txt" | tr -d '\r')"
+fi
+if [ -z "$BUNDLE_TARGET" ] && [ -d "$PACKAGES_DIR" ]; then
+    for package in "$PACKAGES_DIR"/*.tar.xz; do
+        [ -f "$package" ] || continue
+        case "$(basename -- "$package")" in
+            *-x86_64-unknown-linux-gnu.tar.xz) BUNDLE_TARGET="x86_64-unknown-linux-gnu" ;;
+            *-aarch64-unknown-linux-gnu.tar.xz) BUNDLE_TARGET="aarch64-unknown-linux-gnu" ;;
+        esac
+        [ -z "$BUNDLE_TARGET" ] || break
+    done
+fi
+if [ -n "$BUNDLE_TARGET" ] && [ "$BUNDLE_TARGET" != "$RUST_TARGET" ]; then
+    case "$RUST_TARGET" in
+        *aarch64*) EXPECTED_ASSET="linux-arm64" ;;
+        *) EXPECTED_ASSET="linux-x64" ;;
+    esac
+    die "this package is for $BUNDLE_TARGET, but this machine is $RUST_TARGET. Download the $EXPECTED_ASSET package."
+fi
+
 for file in env.sh doctor.sh uninstall.sh add-component.sh README.md; do
     [ -f "$SCRIPT_DIR/$file" ] || die "the package is incomplete: missing linux/$file"
 done
@@ -108,48 +139,83 @@ set -- "$PACKAGES_DIR"/*.tar.xz
 [ -e "$1" ] || die "the package is incomplete: no component archives in linux/packages"
 set --
 
+PACKAGE_MANAGER=""
+DEP_PACKAGES=()
+DEP_UPDATE=0
+if command -v dnf >/dev/null 2>&1; then
+    PACKAGE_MANAGER="dnf"
+    DEP_PACKAGES=(gcc gcc-c++ make tar xz findutils)
+elif command -v yum >/dev/null 2>&1; then
+    PACKAGE_MANAGER="yum"
+    DEP_PACKAGES=(gcc gcc-c++ make tar xz findutils)
+elif command -v apt-get >/dev/null 2>&1; then
+    PACKAGE_MANAGER="apt-get"
+    DEP_PACKAGES=(gcc g++ make tar xz-utils findutils)
+    DEP_UPDATE=1
+fi
+
+package_hint() {
+    case "$PACKAGE_MANAGER" in
+        dnf|yum)
+            printf 'sudo %s install -y %s' "$PACKAGE_MANAGER" "$*"
+            ;;
+        apt-get)
+            printf 'sudo apt-get update && sudo apt-get install -y %s' "$*"
+            ;;
+        *)
+            printf 'your package manager'
+            ;;
+    esac
+}
+
+run_as_root() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    else
+        die "run as root, or install the packages manually"
+    fi
+}
+
 MISSING_DEPS=""
-for tool in gcc g++ make tar xz; do
+for tool in gcc g++ make tar xz find; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         MISSING_DEPS="${MISSING_DEPS:+$MISSING_DEPS }$tool"
     fi
 done
 if [ -n "$MISSING_DEPS" ]; then
-    if command -v dnf >/dev/null 2>&1; then
-        PACKAGE_MANAGER="dnf"
-    elif command -v yum >/dev/null 2>&1; then
-        PACKAGE_MANAGER="yum"
-    else
-        PACKAGE_MANAGER=""
-    fi
-
     if [ "$INSTALL_DEPS" -eq 1 ]; then
-        [ -n "$PACKAGE_MANAGER" ] || die "cannot find dnf or yum; install gcc, g++, make, tar and xz manually"
-        log "Installing tools: gcc gcc-c++ make tar xz"
-        if [ "$(id -u)" -eq 0 ]; then
-            "$PACKAGE_MANAGER" install -y gcc gcc-c++ make tar xz
-        elif command -v sudo >/dev/null 2>&1; then
-            sudo "$PACKAGE_MANAGER" install -y gcc gcc-c++ make tar xz
-        else
-            die "run as root, or install gcc, g++, make, tar and xz manually"
+        [ -n "$PACKAGE_MANAGER" ] \
+            || die "cannot find dnf, yum or apt-get; install gcc, g++, make, tar, xz and find manually"
+        log "Installing tools: ${DEP_PACKAGES[*]}"
+        if [ "$DEP_UPDATE" -eq 1 ]; then
+            run_as_root "$PACKAGE_MANAGER" update
         fi
+        run_as_root env DEBIAN_FRONTEND=noninteractive \
+            "$PACKAGE_MANAGER" install -y "${DEP_PACKAGES[@]}"
     else
         warn "missing tools: $MISSING_DEPS"
         if [ -n "$PACKAGE_MANAGER" ]; then
-            warn "install them with: sudo $PACKAGE_MANAGER install -y gcc gcc-c++ make tar xz"
+            warn "install them with: $(package_hint "${DEP_PACKAGES[@]}")"
         else
-            warn "install gcc, g++, make, tar and xz with your package manager"
+            warn "install gcc, g++, make, tar, xz and find with your package manager"
         fi
     fi
 fi
 
-for tool in tar xz sha256sum; do
+for tool in tar xz sha256sum find; do
     if ! command -v "$tool" >/dev/null 2>&1; then
-        case "$tool" in
-            sha256sum) PACKAGE_HINT="coreutils" ;;
-            *) PACKAGE_HINT="tar xz" ;;
+        case "$PACKAGE_MANAGER" in
+            apt-get) PACKAGE_HINT="coreutils tar xz-utils findutils" ;;
+            dnf|yum) PACKAGE_HINT="coreutils tar xz findutils" ;;
+            *) PACKAGE_HINT="coreutils, tar, xz and findutils" ;;
         esac
-        die "missing required tool: $tool. Install it with: sudo dnf install -y $PACKAGE_HINT"
+        if [ -n "$PACKAGE_MANAGER" ]; then
+            die "missing required tool: $tool. Install it with: $(package_hint "$PACKAGE_HINT")"
+        else
+            die "missing required tool: $tool. Install $PACKAGE_HINT with your package manager"
+        fi
     fi
 done
 

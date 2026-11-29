@@ -182,25 +182,37 @@ jobs:
           retention-days: 7
 
   build-linux:
-    name: Build Linux x64 installer
+    name: Build Linux ${{ matrix.arch }} installer
     needs: resolve
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-latest
+            image: oraclelinux:8
+            platform: linux/amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            image: debian:12
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Prepare Linux components (Rust ${{ needs.resolve.outputs.version }})
+      - name: Prepare Linux components (Rust ${{ needs.resolve.outputs.version }}, ${{ matrix.arch }})
         shell: bash
-        run: bash scripts/prepare-linux.sh --version "${{ needs.resolve.outputs.version }}"
+        run: bash scripts/prepare-linux.sh --version "${{ needs.resolve.outputs.version }}" --arch "${{ matrix.arch }}"
 
       - name: Build installer
         shell: bash
-        run: bash scripts/build-linux.sh --version "${{ needs.resolve.outputs.version }}" --revision "${{ needs.resolve.outputs.revision }}"
+        run: bash scripts/build-linux.sh --version "${{ needs.resolve.outputs.version }}" --revision "${{ needs.resolve.outputs.revision }}" --arch "${{ matrix.arch }}"
 
       - name: Test the installer offline
         shell: bash
-        run: bash scripts/test-linux-docker.sh --bundle "dist/rust-portable-v${{ needs.resolve.outputs.asset_version }}-linux-x64.tar.gz"
+        run: bash scripts/test-linux-docker.sh --bundle "dist/rust-portable-v${{ needs.resolve.outputs.asset_version }}-linux-${{ matrix.arch }}.tar.gz" --arch "${{ matrix.arch }}" --image "${{ matrix.image }}" --platform "${{ matrix.platform }}"
 
       - name: Write build summary
         shell: bash
@@ -209,27 +221,30 @@ jobs:
           REVISION: ${{ needs.resolve.outputs.revision }}
           ASSET_VERSION: ${{ needs.resolve.outputs.asset_version }}
           DRY_RUN: ${{ needs.resolve.outputs.dry_run }}
+          ARCH: ${{ matrix.arch }}
+          IMAGE: ${{ matrix.image }}
         run: |
           {
-            echo "### rust-portable v$ASSET_VERSION (Linux x64)"
+            echo "### rust-portable v$ASSET_VERSION (Linux $ARCH)"
             echo ""
             echo "- Rust version: \`$VERSION\`"
             echo "- Packaging revision: \`$REVISION\`"
             echo "- Dry run: \`$DRY_RUN\`"
-            echo "- Artifact: \`rust-portable-v$ASSET_VERSION-linux-x64.tar.gz\`"
+            echo "- Test image: \`$IMAGE\`"
+            echo "- Artifact: \`rust-portable-v$ASSET_VERSION-linux-$ARCH.tar.gz\`"
             echo ""
             echo '```'
-            cat dist/SHA256SUMS.linux
+            cat "dist/SHA256SUMS.linux-$ARCH"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: rust-portable-linux-x64
+          name: rust-portable-linux-${{ matrix.arch }}
           path: |
-            dist/rust-portable-v${{ needs.resolve.outputs.asset_version }}-linux-x64.tar.gz
-            dist/SHA256SUMS.linux
+            dist/rust-portable-v${{ needs.resolve.outputs.asset_version }}-linux-${{ matrix.arch }}.tar.gz
+            dist/SHA256SUMS.linux-${{ matrix.arch }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -256,13 +271,14 @@ jobs:
       - name: Download Linux build artifacts
         uses: actions/download-artifact@v4
         with:
-          name: rust-portable-linux-x64
+          pattern: rust-portable-linux-*
           path: dist
+          merge-multiple: true
 
       - name: Merge checksums
         run: |
           set -euo pipefail
-          cat dist/SHA256SUMS dist/SHA256SUMS.linux > dist/SHA256SUMS.merged
+          cat dist/SHA256SUMS dist/SHA256SUMS.linux-* > dist/SHA256SUMS.merged
           mv dist/SHA256SUMS.merged dist/SHA256SUMS
 
       - name: Create release and upload assets
@@ -332,7 +348,8 @@ jobs:
             echo ""
             echo "- Rust version: \`$VERSION\`"
             echo "- Windows: \`rust-portable-v$ASSET_VERSION-windows-x64.zip\`"
-            echo "- Linux: \`rust-portable-v$ASSET_VERSION-linux-x64.tar.gz\`"
+            echo "- Linux x64: \`rust-portable-v$ASSET_VERSION-linux-x64.tar.gz\`"
+            echo "- Linux arm64: \`rust-portable-v$ASSET_VERSION-linux-arm64.tar.gz\`"
             echo "- Release: $SERVER_URL/$REPOSITORY/releases/tag/$TAG"
             echo ""
             echo '```'

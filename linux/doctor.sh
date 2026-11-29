@@ -43,7 +43,12 @@ echo " Rust Portable - Linux environment check"
 echo "============================================================"
 echo " Package     : $PREFIX"
 echo " Shared      : $SHARED_DIR"
-echo " Target      : x86_64-unknown-linux-gnu"
+case "$(uname -m)" in
+    x86_64|amd64) EXPECTED_HOST="x86_64-unknown-linux-gnu" ;;
+    aarch64|arm64) EXPECTED_HOST="aarch64-unknown-linux-gnu" ;;
+    *) EXPECTED_HOST="" ;;
+esac
+echo " Target      : ${EXPECTED_HOST:-unknown}"
 echo "============================================================"
 echo
 
@@ -59,10 +64,12 @@ run_check "make" make --version
 echo
 echo "[check] rust host"
 HOST="$(rustc -vV 2>/dev/null | awk '/^host:/ { print $2 }')" || HOST=""
-if [ "$HOST" != "x86_64-unknown-linux-gnu" ]; then
-    fail_check "rust host is '$HOST', expected 'x86_64-unknown-linux-gnu'"
+if [ -z "$EXPECTED_HOST" ]; then
+    fail_check "unsupported architecture: $(uname -m)"
+elif [ "$HOST" != "$EXPECTED_HOST" ]; then
+    fail_check "rust host is '$HOST', expected '$EXPECTED_HOST'"
 else
-    echo "x86_64-unknown-linux-gnu"
+    echo "$EXPECTED_HOST"
 fi
 
 echo "[check] rust version"
@@ -127,6 +134,8 @@ if [ "$FAIL" -ne 0 ]; then
             echo "[rust-portable] Install the build tools: sudo dnf install -y gcc gcc-c++ make"
         elif command -v yum >/dev/null 2>&1; then
             echo "[rust-portable] Install the build tools: sudo yum install -y gcc gcc-c++ make"
+        elif command -v apt-get >/dev/null 2>&1; then
+            echo "[rust-portable] Install the build tools: sudo apt-get update && sudo apt-get install -y gcc g++ make"
         else
             echo "[rust-portable] Install gcc, g++, and make with your package manager."
         fi

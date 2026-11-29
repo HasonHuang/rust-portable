@@ -1,7 +1,14 @@
 # Changelog
 
-## 未发布
+## 1.99.1-r3 - 2026-11-29
 
+- 新增 Linux arm64 离线安装包 `rust-portable-v<version>-linux-arm64.tar.gz`。
+- Linux 安装脚本同时支持 `x86_64` 和 `aarch64`，并拒绝架构不匹配的安装包。
+- Linux 依赖安装支持 `dnf`、`yum` 和 `apt-get`。
+- 支持 Debian 和 Ubuntu。
+- `prepare-linux.sh`、`build-linux.sh`、`test-linux-docker.sh` 新增 `--arch`。
+- 组件包按 `<version>/<arch>` 分开保存，校验和文件按架构命名。
+- Release 工作流矩阵构建 Linux x64 和 arm64。
 - GitHub Actions `Release` 工作流自动构建 Windows 便携包，发布版本号取自 `VERSION`（即 Rust 版本号）。
 - 工作流支持推送 `v<Rust版本>` 标签，也支持在 Actions 页面手动运行并自动创建标签。
 - 构建脚本新增校验：打包的 `rustc --version` 必须等于发布版本。

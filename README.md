@@ -20,7 +20,8 @@ Linux 使用离线安装包。
 | 平台 | 资产 |
 | --- | --- |
 | Windows 10/11 x64 | `rust-portable-v<version>[-r<N>]-windows-x64.zip` |
-| Linux x64（RHEL 系） | `rust-portable-v<version>[-r<N>]-linux-x64.tar.gz` |
+| Linux x64（RHEL 系、Debian、Ubuntu） | `rust-portable-v<version>[-r<N>]-linux-x64.tar.gz` |
+| Linux arm64（RHEL 系、Debian、Ubuntu） | `rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz` |
 
 修订包示例：`rust-portable-v1.99.1-r2-windows-x64.zip`。
 
@@ -38,11 +39,17 @@ Linux 使用离线安装包。
 ### Linux 安装
 
 1. 打开 `rust-portable` 目录。
-2. 安装系统依赖：`sudo dnf install -y gcc gcc-c++ make tar xz`。
+2. 安装系统依赖。RHEL 系使用 `sudo dnf install -y gcc gcc-c++ make tar xz findutils`。
+   Debian 和 Ubuntu 使用 `sudo apt-get update && sudo apt-get install -y gcc g++ make tar xz-utils findutils`。
 3. 系统级安装：`sudo linux/install.sh`。默认前缀为 `/opt/rust-portable`。
 4. 用户级安装：`linux/install.sh`。默认前缀为 `~/.local/rust-portable`。
 5. 打开新终端，或运行 `. /opt/rust-portable/share/rust-portable/env.sh`。
 6. 运行 `/opt/rust-portable/share/rust-portable/doctor.sh`。
+
+下载与 `uname -m` 对应的资产。
+`x86_64` 使用 `linux-x64` 资产。
+`aarch64` 使用 `linux-arm64` 资产。
+安装脚本会拒绝架构不匹配的安装包。
 
 用户级安装时，把第 5、6 步的 `/opt/rust-portable` 换成 `$HOME/.local/rust-portable`。
 
@@ -108,7 +115,7 @@ Windows 解压路径和 Linux 安装前缀不能包含空格。
 | 平台 | 目录 | 状态 | 内容 |
 | --- | --- | --- | --- |
 | Windows 10/11 x64 | `windows/` | 可用 | Rust（见 `VERSION`）、MinGW-w64 GCC 16.2.0、启动脚本 |
-| Linux x64（RHEL 系） | `linux/` | 可用 | Rust 官方组件离线安装包、安装脚本 |
+| Linux x64 / arm64（RHEL 系、Debian、Ubuntu） | `linux/` | 可用 | Rust 官方组件离线安装包、安装脚本 |
 | 平台无关 | `shared/` | 可用 | 示例、C 测试源码、许可证、版本记录 |
 
 Linux 包不包含 GCC、g++ 或 make。
@@ -245,29 +252,50 @@ Linux 包把 Rust 组件安装到独立前缀。
 
 ### 3.1 适用平台
 
-- Linux x64（`x86_64`）。
+- Linux x64（`x86_64`）和 Linux arm64（`aarch64`）。
 - RHEL 系发行版：RHEL、CentOS、Rocky、AlmaLinux、Oracle Linux、openEuler、麒麟。
+- Debian 系发行版：Debian、Ubuntu。
 - glibc 2.17 或更新。
 - kernel 3.2 或更新。
-- 验证环境：Oracle Linux 8.10。离线安装和组件运行已验证。
+- 验证环境：
+  - Oracle Linux 8.10 x86_64（离线安装和组件运行）。
+  - Debian 12 arm64（CI 离线容器测试）。
 
 ### 3.2 前置条件
 
 安装 Rust 不需要 C 编译器。
 编译 Rust 程序需要 gcc、g++ 和 make。
 
+RHEL 系：
+
 ```bash
-sudo dnf install -y gcc gcc-c++ make tar xz
+sudo dnf install -y gcc gcc-c++ make tar xz findutils
 ```
 
 旧系统可以使用 `yum`。
+
+Debian 和 Ubuntu：
+
+```bash
+sudo apt-get update
+sudo apt-get install -y gcc g++ make tar xz-utils findutils
+```
+
 `linux/install.sh --install-deps` 可以自动安装这些依赖。
+普通用户需要 `sudo` 权限。
 Linux 安装前缀不能包含空格。
 
 ### 3.3 安装
 
+解压与 `uname -m` 对应的资产：
+
 ```bash
+# x86_64
 tar -xzf rust-portable-v1.99.1-linux-x64.tar.gz
+
+# aarch64
+tar -xzf rust-portable-v1.99.1-linux-arm64.tar.gz
+
 cd rust-portable
 ```
 
@@ -293,7 +321,7 @@ linux/install.sh
 | --- | --- |
 | `--prefix DIR` | 指定安装目录 |
 | `--no-path` | 不修改 shell 配置 |
-| `--install-deps` | 用 dnf 或 yum 安装 gcc、g++、make、tar、xz |
+| `--install-deps` | 用 dnf、yum 或 apt-get 安装 gcc、g++、make、tar、xz、findutils |
 | `--force` | 允许非空前缀或不同版本 |
 | `--skip-doctor` | 安装后不运行自检 |
 
@@ -325,12 +353,14 @@ zsh 写入 `~/.zshrc`。
 cargo run --manifest-path /opt/rust-portable/share/rust-portable/shared/examples/hello/Cargo.toml
 ```
 
-预期输出：
+预期输出（x64）：
 
 ```text
 Hello from the portable Rust environment!
 Toolchain: linux / x86_64
 ```
+
+arm64 的第二行是 `Toolchain: linux / aarch64`。
 
 `doctor.sh` 检查 rustc、cargo、rustfmt、clippy、rust-analyzer、gcc、g++ 和 make。
 它还会离线编译并运行临时 Rust 项目和 C 测试程序。
@@ -356,6 +386,7 @@ sudo /opt/rust-portable/share/rust-portable/add-component.sh \
   rust-docs-1.99.1-x86_64-unknown-linux-gnu.tar.xz
 ```
 
+arm64 使用 `aarch64-unknown-linux-gnu` 的组件包。
 文件名中的版本按 `VERSION` 替换。
 补装组件不改变 Rust 版本。
 
@@ -440,15 +471,27 @@ Linux 缓存位于 `~/.cargo/registry`。
 
 **支持 32 位、ARM64 或 Windows 7 吗？**
 
-不支持。
+Windows 版不支持这些平台。
 Windows 版只支持 Windows 10/11 x64。
+
+**Linux 提示架构不匹配？**
+
+错误示例：
+
+```text
+[rust-portable] ERROR: this package is for x86_64-unknown-linux-gnu, but this machine is aarch64-unknown-linux-gnu. Download the linux-arm64 package.
+```
+
+下载与 `uname -m` 对应的资产。
+`aarch64` 使用 `linux-arm64` 资产。
+`x86_64` 使用 `linux-x64` 资产。
 
 **支持 Linux 吗？**
 
-支持 Linux x64。
-支持 RHEL 系发行版，glibc 2.17 或更新。
-验证环境为 Oracle Linux 8.10。
-不支持 ARM64、i686 或 musl。
+支持 Linux x64 和 Linux arm64。
+支持 RHEL 系发行版、Debian 和 Ubuntu，glibc 2.17 或更新。
+验证环境为 Oracle Linux 8.10 x86_64 和 Debian 12 arm64。
+不支持 i686 或 musl。
 
 **Linux 包包含 GCC 吗？**
 

@@ -11,10 +11,12 @@
 ## 平台范围
 
 - Windows x64：完整便携工具链。
-- Linux x64：离线安装包，包含 Rust 官方独立组件。
-- Linux 目标：`x86_64-unknown-linux-gnu`。
+- Linux x64 和 arm64：离线安装包，包含 Rust 官方独立组件。
+- Linux 目标：`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`。
 - Linux 最低要求：glibc 2.17、kernel 3.2。
-- Linux 验证环境：Oracle Linux 8.10 x86_64（glibc 2.28、kernel 4.18）。
+- Linux 验证环境：
+  - Oracle Linux 8.10 x86_64（glibc 2.28、kernel 4.18）。
+  - arm64 目标验证环境：Debian 12（CI 容器测试）。
 
 ## Windows 已安装工具链
 
@@ -71,12 +73,29 @@ rust-analyzer 1.99.1 (58cf8f9 2026-10-13)
 default target: x86_64-unknown-linux-gnu
 ```
 
-系统依赖由目标机提供：
+arm64 包的默认目标是 `aarch64-unknown-linux-gnu`。
+
+系统依赖由目标机提供。
+RHEL 系：
 
 ```text
 gcc
 gcc-c++
 make
+tar
+xz
+findutils
+```
+
+Debian 和 Ubuntu：
+
+```text
+gcc
+g++
+make
+tar
+xz-utils
+findutils
 ```
 
 Linux 包不包含：
@@ -142,7 +161,7 @@ windows\cargo\bin\rustup.exe set profile minimal
 fb152be80975c194aa5fc684b2aec3a6e14e2b855efe2faa4e5f8ae6e590f463
 ```
 
-`scripts/prepare-linux.sh` 读取该清单，并选择 `x86_64-unknown-linux-gnu` 的 xz 包。
+`scripts/prepare-linux.sh` 读取该清单，并按 `--arch` 选择 `x86_64-unknown-linux-gnu` 或 `aarch64-unknown-linux-gnu` 的 xz 包。
 
 ### 组件包
 
@@ -161,6 +180,10 @@ fb152be80975c194aa5fc684b2aec3a6e14e2b855efe2faa4e5f8ae6e590f463
 ```text
 https://static.rust-lang.org/dist/2026-10-15/<file>
 ```
+
+上表为 x64 文件。
+arm64 使用 `aarch64-unknown-linux-gnu` 的同名文件，SHA256 不同。
+`rust-src-1.99.1.tar.xz` 与架构无关，两个包共用。
 
 ### 安装命令
 

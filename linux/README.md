@@ -1,10 +1,10 @@
-# Linux x64 离线安装包
+# Linux 离线安装包（x64 / arm64）
 
-本目录包含 Linux x64 的离线安装脚本。
+本目录包含 Linux x64 和 arm64 的离线安装脚本。
 Release 包还包含 Rust 官方组件包。
 Git 仓库不包含组件包。
 
-安装包用于没有外网的 RHEL 系系统。
+安装包用于没有外网的 Linux 系统。
 组件安装和自检不需要网络。
 系统依赖由本机软件仓库安装。
 
@@ -13,22 +13,26 @@ Git 仓库不包含组件包。
 
 ## 1. 适用平台
 
-- Linux x64（`x86_64`）。
+- Linux x64（`x86_64`）和 Linux arm64（`aarch64`）。
 - RHEL 系发行版：RHEL、CentOS、Rocky、AlmaLinux、Oracle Linux、openEuler、麒麟。
+- Debian 系发行版：Debian、Ubuntu。
 - glibc 2.17 或更新。
 - Linux kernel 3.2 或更新。
-- 验证环境：Oracle Linux 8.10（离线安装和组件运行）。
+- 验证环境：
+  - Oracle Linux 8.10 x86_64（离线安装和组件运行）。
+  - Debian 12 arm64（CI 离线容器测试）。
 
 本包不使用 rustup。
 它直接安装 Rust 官方独立组件。
 工具链安装在独立前缀中。
+安装脚本会拒绝架构不匹配的安装包。
 
 ## 2. 系统依赖
 
 安装 Rust 不需要 C 编译器。
 编译 Rust 程序需要 C 编译器和链接器。
 
-执行以下命令安装依赖：
+RHEL 系执行以下命令安装依赖：
 
 ```bash
 sudo dnf install -y gcc gcc-c++ make
@@ -40,11 +44,26 @@ sudo dnf install -y gcc gcc-c++ make
 sudo yum install -y gcc gcc-c++ make
 ```
 
-`install.sh` 还需要 `tar` 和 `xz`。
-最小系统请一并安装：
+Debian 和 Ubuntu 执行：
 
 ```bash
-sudo dnf install -y tar xz
+sudo apt-get update
+sudo apt-get install -y gcc g++ make
+```
+
+`install.sh` 还需要 `tar`、`xz` 和 `find`。
+最小系统请一并安装。
+
+RHEL 系：
+
+```bash
+sudo dnf install -y tar xz findutils
+```
+
+Debian 和 Ubuntu：
+
+```bash
+sudo apt-get install -y tar xz-utils findutils
 ```
 
 `install.sh --install-deps` 可以自动执行上述命令。
@@ -52,10 +71,15 @@ sudo dnf install -y tar xz
 
 ## 3. 安装
 
-解压安装包：
+解压与 `uname -m` 对应的安装包：
 
 ```bash
+# x86_64
 tar -xzf rust-portable-v<version>-linux-x64.tar.gz
+
+# aarch64
+tar -xzf rust-portable-v<version>-linux-arm64.tar.gz
+
 cd rust-portable
 ```
 
@@ -94,7 +118,7 @@ sudo linux/install.sh --prefix /data/rust
 | --- | --- |
 | `--prefix DIR` | 指定安装目录 |
 | `--no-path` | 不修改 shell 配置 |
-| `--install-deps` | 用 dnf/yum 安装 gcc、g++、make、tar、xz |
+| `--install-deps` | 用 dnf、yum 或 apt-get 安装 gcc、g++、make、tar、xz、findutils |
 | `--force` | 允许非空前缀或不同版本 |
 | `--skip-doctor` | 安装后不运行自检 |
 | `--help` | 显示帮助 |
@@ -142,7 +166,7 @@ sudo linux/install.sh --prefix /data/rust
 
 - rustc、cargo、rustfmt、clippy、rust-analyzer。
 - gcc、g++、make。
-- Rust host 为 `x86_64-unknown-linux-gnu`。
+- Rust host 与本机架构一致（`x86_64` 或 `aarch64`）。
 - 临时 Rust 项目可以离线编译和运行。
 - `shared/tests/smoke.c` 可以编译和运行。
 
@@ -152,12 +176,14 @@ sudo linux/install.sh --prefix /data/rust
 cargo run --manifest-path /opt/rust-portable/share/rust-portable/shared/examples/hello/Cargo.toml
 ```
 
-预期输出：
+预期输出（x64）：
 
 ```text
 Hello from the portable Rust environment!
 Toolchain: linux / x86_64
 ```
+
+arm64 的第二行是 `Toolchain: linux / aarch64`。
 
 ## 7. 组件
 
@@ -202,6 +228,9 @@ https://static.rust-lang.org/dist/
 ```
 
 补装组件不改变 Rust 版本。
+
+arm64 机器使用 `aarch64-unknown-linux-gnu` 的组件包。
+`add-component.sh` 会拒绝架构不匹配的组件包。
 
 ## 9. 升级
 
@@ -278,6 +307,18 @@ export CARGO_NET_OFFLINE=true
 
 ## 13. 常见问题
 
+**提示架构不匹配**
+
+错误示例：
+
+```text
+[rust-portable] ERROR: this package is for x86_64-unknown-linux-gnu, but this machine is aarch64-unknown-linux-gnu. Download the linux-arm64 package.
+```
+
+安装包与 CPU 架构不匹配。
+`aarch64` 机器使用 `linux-arm64` 资产。
+`x86_64` 机器使用 `linux-x64` 资产。
+
 **`rustc` 命令不存在**
 
 打开新终端。
@@ -287,8 +328,17 @@ export CARGO_NET_OFFLINE=true
 
 安装系统依赖：
 
+RHEL 系：
+
 ```bash
 sudo dnf install -y gcc gcc-c++ make
+```
+
+Debian 和 Ubuntu：
+
+```bash
+sudo apt-get update
+sudo apt-get install -y gcc g++ make
 ```
 
 **安装时提示空间不足**

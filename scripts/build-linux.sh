@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
-# Build the Linux x64 offline installer archive.
+# Build the Linux offline installer archive.
 set -euo pipefail
 
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 VERSION=""
 REVISION=""
+ARCH=""
 OUTPUT_DIR="$REPO_ROOT/dist"
 PACKAGES_DIR=""
+TARGET_HOST=""
 SKIP_DOCTOR=0
 KEEP_STAGING=0
 
 log() {
     printf '[build] %s\n' "$*"
+}
+
+warn() {
+    printf '[build] WARNING: %s\n' "$*" >&2
 }
 
 die() {
@@ -23,10 +29,12 @@ usage() {
     cat <<'EOF'
 Usage: scripts/build-linux.sh [options]
 
-Build the Linux x64 offline installer archive.
+Build the Linux offline installer archive.
 
 Options:
   --version VERSION   Rust version. Default: read the VERSION file.
+  --arch ARCH         Target architecture: x64 or arm64.
+                      Default: the architecture of this machine.
   --revision REV      Optional packaging revision, for example r2.
   --output-dir DIR    Output directory. Default: dist
   --skip-doctor       Do not run the install and self-check test.
@@ -53,6 +61,15 @@ while [ $# -gt 0 ]; do
             ;;
         --revision=*)
             REVISION="${1#*=}"
+            shift
+            ;;
+        --arch)
+            [ $# -ge 2 ] || die "--arch needs a value"
+            ARCH="$2"
+            shift 2
+            ;;
+        --arch=*)
+            ARCH="${1#*=}"
             shift
             ;;
         --output-dir)
@@ -89,13 +106,55 @@ fi
 if [ -n "$REVISION" ]; then
     [[ "$REVISION" =~ ^r[0-9]+$ ]] || die "invalid revision: $REVISION. Use r<N>, for example r2."
 fi
+
+if [ -z "$ARCH" ]; then
+    case "$(uname -m)" in
+        x86_64|amd64) ARCH="x64" ;;
+        aarch64|arm64) ARCH="arm64" ;;
+        *) die "cannot detect a supported architecture; use --arch x64 or --arch arm64" ;;
+    esac
+fi
+case "$ARCH" in
+    x64|amd64|x86_64)
+        ARCH="x64"
+        TARGET_HOST="x86_64-unknown-linux-gnu"
+        ;;
+    arm64|aarch64)
+        ARCH="arm64"
+        TARGET_HOST="aarch64-unknown-linux-gnu"
+        ;;
+    *)
+        die "invalid arch: $ARCH. Use x64 or arm64."
+        ;;
+esac
+
 ASSET_VERSION="$VERSION${REVISION:+-$REVISION}"
+
+# The install self-check runs only when this machine can run the target binaries.
+CAN_RUN_TESTS=0
+HOST_TARGET=""
+if [ "$(uname -s)" = "Linux" ]; then
+    case "$(uname -m)" in
+        x86_64|amd64) HOST_TARGET="x86_64-unknown-linux-gnu" ;;
+        aarch64|arm64) HOST_TARGET="aarch64-unknown-linux-gnu" ;;
+    esac
+    if [ "$HOST_TARGET" = "$TARGET_HOST" ]; then
+        CAN_RUN_TESTS=1
+    fi
+fi
 
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd -- "$OUTPUT_DIR" && pwd -P)"
 
 if [ -z "$PACKAGES_DIR" ]; then
-    PACKAGES_DIR="$REPO_ROOT/build/linux-packages/$VERSION"
+    PACKAGES_DIR="$REPO_ROOT/build/linux-packages/$VERSION/$ARCH"
+    LEGACY_DIR="$REPO_ROOT/build/linux-packages/$VERSION"
+    if [ ! -f "$PACKAGES_DIR/SHA256SUMS" ] && [ "$ARCH" = "x64" ] \
+        && [ -f "$LEGACY_DIR/SHA256SUMS" ] \
+        && [ -n "$(find "$LEGACY_DIR" -maxdepth 1 -name '*.tar.xz' -print -quit)" ]; then
+        log "Using the legacy component directory: $LEGACY_DIR"
+        PACKAGES_DIR="$LEGACY_DIR"
+    fi
 fi
 
 REQUIRED=(
@@ -115,13 +174,13 @@ if [ ! -f "$PACKAGES_DIR/SHA256SUMS" ] \
     || [ -z "$(find "$PACKAGES_DIR" -maxdepth 1 -name '*.tar.xz' -print -quit)" ]; then
     log "Component packages are missing; running prepare-linux.sh"
     bash "$REPO_ROOT/scripts/prepare-linux.sh" \
-        --version "$VERSION" --output-dir "$PACKAGES_DIR"
+        --version "$VERSION" --arch "$ARCH" --output-dir "$PACKAGES_DIR"
 fi
 
 STAGE_ROOT="$OUTPUT_DIR/_stage"
 PACKAGE_ROOT="$STAGE_ROOT/rust-portable"
-ASSET="$OUTPUT_DIR/rust-portable-v$ASSET_VERSION-linux-x64.tar.gz"
-SUMS_PATH="$OUTPUT_DIR/SHA256SUMS.linux"
+ASSET="$OUTPUT_DIR/rust-portable-v$ASSET_VERSION-linux-$ARCH.tar.gz"
+SUMS_PATH="$OUTPUT_DIR/SHA256SUMS.linux-$ARCH"
 
 sha256_of() {
     local file="$1"
@@ -164,6 +223,14 @@ printf '%s\n' "$VERSION" > "$PACKAGE_ROOT/VERSION"
 
 for package in "$PACKAGE_ROOT"/linux/packages/*.tar.xz; do
     tar -tJf "$package" >/dev/null || die "invalid component archive: $package"
+    case "$(basename -- "$package")" in
+        *-x86_64-unknown-linux-gnu.tar.xz) PACKAGE_TARGET="x86_64-unknown-linux-gnu" ;;
+        *-aarch64-unknown-linux-gnu.tar.xz) PACKAGE_TARGET="aarch64-unknown-linux-gnu" ;;
+        *) PACKAGE_TARGET="" ;;
+    esac
+    if [ -n "$PACKAGE_TARGET" ] && [ "$PACKAGE_TARGET" != "$TARGET_HOST" ]; then
+        die "component $(basename -- "$package") is for $PACKAGE_TARGET, expected $TARGET_HOST"
+    fi
 done
 
 GIT_COMMIT="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || true)"
@@ -178,12 +245,12 @@ COMPONENT_LIST="$(cd "$PACKAGE_ROOT/linux/packages" && ls -1 ./*.tar.xz | sed 's
 
 {
     printf 'rust-portable %s\n' "$ASSET_VERSION"
-    printf 'Platform: linux-x64\n'
+    printf 'Platform: linux-%s\n' "$ARCH"
     printf 'Rust version: %s\n' "$VERSION"
     printf 'Bundle revision: %s\n' "${REVISION:-none}"
     printf 'Built (UTC): %s\n' "$BUILT_AT"
     printf 'Git commit: %s\n' "$GIT_COMMIT"
-    printf 'Rust target: x86_64-unknown-linux-gnu\n'
+    printf 'Rust target: %s\n' "$TARGET_HOST"
     printf 'Builder: %s\n' "$BUILDER"
     printf 'Build GCC: %s\n' "$BUILD_GCC"
     printf 'Build glibc: %s\n' "$BUILD_GLIBC"
@@ -198,6 +265,11 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+
+if [ "$SKIP_DOCTOR" -eq 0 ] && [ "$CAN_RUN_TESTS" -eq 0 ]; then
+    warn "this machine ($(uname -s)/$(uname -m)) cannot run $TARGET_HOST binaries; skipping the install test"
+    SKIP_DOCTOR=1
+fi
 
 if [ "$SKIP_DOCTOR" -eq 0 ]; then
     log "Testing the staged installation"
@@ -233,7 +305,7 @@ fi
 tar -tzf "$ASSET" >/dev/null || die "the archive is invalid"
 
 HASH="$(sha256_of "$ASSET")"
-printf '%s  %s\n' "$HASH" "rust-portable-v$ASSET_VERSION-linux-x64.tar.gz" > "$SUMS_PATH"
+printf '%s  %s\n' "$HASH" "rust-portable-v$ASSET_VERSION-linux-$ARCH.tar.gz" > "$SUMS_PATH"
 SIZE_BYTES="$(wc -c < "$ASSET" | tr -d '[:space:]')"
 SIZE_MIB="$(awk -v bytes="$SIZE_BYTES" 'BEGIN { printf "%.1f", bytes / 1048576 }')"
 
@@ -246,6 +318,7 @@ printf '  Version : %s\n' "$VERSION"
 if [ -n "$REVISION" ]; then
     printf '  Revision: %s\n' "$REVISION"
 fi
+printf '  Arch    : %s (%s)\n' "$ARCH" "$TARGET_HOST"
 printf '  Asset   : %s\n' "$ASSET"
 printf '  Size    : %s MiB\n' "$SIZE_MIB"
 printf '  SHA256  : %s\n' "$HASH"

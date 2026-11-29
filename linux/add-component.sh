@@ -38,6 +38,8 @@ Options:
 Example:
   sudo /opt/rust-portable/share/rust-portable/add-component.sh \
     rust-docs-1.99.1-x86_64-unknown-linux-gnu.tar.xz
+
+Use the aarch64-unknown-linux-gnu archive on an aarch64 machine.
 EOF
 }
 
@@ -76,9 +78,11 @@ done
 [ -f "$HELPERS_DIR/VERSION" ] || die "this is not a rust-portable installation: $HELPERS_DIR"
 [ -x "$PREFIX/bin/rustc" ] || die "missing rustc under $PREFIX"
 [ "$(uname -s)" = "Linux" ] || die "this tool supports Linux only"
-case "$(uname -m)" in
-    x86_64|amd64) ;;
-    *) die "this tool supports x86_64 only, got $(uname -m)" ;;
+HOST_MACHINE="$(uname -m)"
+case "$HOST_MACHINE" in
+    x86_64|amd64) RUST_TARGET="x86_64-unknown-linux-gnu" ;;
+    aarch64|arm64) RUST_TARGET="aarch64-unknown-linux-gnu" ;;
+    *) die "unsupported architecture: $HOST_MACHINE. Supported: x86_64, aarch64" ;;
 esac
 
 for tool in tar xz sha256sum; do
@@ -91,6 +95,16 @@ case "$(basename -- "$PACKAGE")" in
     *"$INSTALLED_VERSION"*) ;;
     *) warn "the archive name does not contain the installed version $INSTALLED_VERSION" ;;
 esac
+
+# rust-src has no target in its file name; it works on all Linux architectures.
+ARCHIVE_TARGET=""
+case "$(basename -- "$PACKAGE")" in
+    *-x86_64-unknown-linux-gnu.tar.xz) ARCHIVE_TARGET="x86_64-unknown-linux-gnu" ;;
+    *-aarch64-unknown-linux-gnu.tar.xz) ARCHIVE_TARGET="aarch64-unknown-linux-gnu" ;;
+esac
+if [ -n "$ARCHIVE_TARGET" ] && [ "$ARCHIVE_TARGET" != "$RUST_TARGET" ]; then
+    die "this component is for $ARCHIVE_TARGET, but this installation is $RUST_TARGET"
+fi
 
 if [ -n "$SHA256" ]; then
     SHA256="$(printf '%s' "$SHA256" | tr 'A-F' 'a-f')"

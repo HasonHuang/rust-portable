@@ -32,6 +32,7 @@
 ```text
 rust-portable-v1.99.1-r2-windows-x64.zip
 rust-portable-v1.99.1-r2-linux-x64.tar.gz
+rust-portable-v1.99.1-r2-linux-arm64.tar.gz
 ```
 
 包内 `VERSION` 和 `BUILD-INFO.txt` 的 `Rust version` 仍是 `1.99.1`。
@@ -132,27 +133,37 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\prepare-windows.ps1 
 
 GitHub Actions 使用同一个脚本准备工具链。
 
-### 2.2 Linux x64
+### 2.2 Linux（x64 / arm64）
 
 前置条件：
 
-- 完整自检需要 Linux x64 和 gcc、g++、make。
-- macOS 可以用 `--skip-doctor` 只组装安装包。
+- 完整自检需要 Linux，且主机架构与目标架构一致。
+- 交叉构建其他架构时使用 `--skip-doctor`；构建脚本也会自动跳过无法运行的自检。
+- gcc、g++、make。
 - Python 3.11 或更新（`tomllib`）。
 - curl、tar、xz。
 
-下载并校验 Rust 官方组件：
+下载并校验 Rust 官方组件（x64）：
 
 ```bash
-bash scripts/prepare-linux.sh --version 1.99.1
+bash scripts/prepare-linux.sh --version 1.99.1 --arch x64
 ```
+
+下载 arm64 组件：
+
+```bash
+bash scripts/prepare-linux.sh --version 1.99.1 --arch arm64
+```
+
+`--arch` 省略时使用本机架构。
+组件保存在 `build/linux-packages/<version>/<arch>/`。
 
 脚本执行以下动作：
 
 1. 下载 `channel-rust-1.99.1.toml` 和 `.sha256`。
 2. 校验清单 SHA256。
 3. 从清单读取 7 个组件的 `xz_url` 和 `xz_hash`。
-4. 下载组件到 `build/linux-packages/1.99.1/`。
+4. 下载组件到 `build/linux-packages/1.99.1/<arch>/`。
 5. 校验每个组件，生成 `SHA256SUMS`。
 
 使用内网 Rust 镜像：
@@ -160,26 +171,40 @@ bash scripts/prepare-linux.sh --version 1.99.1
 ```bash
 bash scripts/prepare-linux.sh \
   --version 1.99.1 \
+  --arch x64 \
   --dist-server https://mirror.example.com/rustup
 ```
 
 然后构建安装包：
 
 ```bash
-bash scripts/build-linux.sh --version 1.99.1
+bash scripts/build-linux.sh --version 1.99.1 --arch x64
 ```
 
 输出：
 
 ```text
 dist/rust-portable-v1.99.1-linux-x64.tar.gz
-dist/SHA256SUMS.linux
+dist/SHA256SUMS.linux-x64
+```
+
+arm64：
+
+```bash
+bash scripts/build-linux.sh --version 1.99.1 --arch arm64
+```
+
+输出：
+
+```text
+dist/rust-portable-v1.99.1-linux-arm64.tar.gz
+dist/SHA256SUMS.linux-arm64
 ```
 
 打包修订版：
 
 ```bash
-bash scripts/build-linux.sh --version 1.99.1 --revision r2
+bash scripts/build-linux.sh --version 1.99.1 --arch x64 --revision r2
 ```
 
 输出文件名：
@@ -194,30 +219,38 @@ dist/rust-portable-v1.99.1-r2-linux-x64.tar.gz
 2. 缺少组件时调用 `prepare-linux.sh`。
 3. 把 `linux/`、`shared/`、README、LICENSE 和组件包复制到临时目录。
 4. 写入 `VERSION` 和 `BUILD-INFO.txt`。
-5. 在临时前缀中离线安装，运行 `doctor.sh` 和示例程序。
+5. 主机可以运行目标架构时，在临时前缀中离线安装，运行 `doctor.sh` 和示例程序。
 6. 生成 tar.gz 和 SHA256。
 
 跳过自检（只用于调试脚本）：
 
 ```bash
-bash scripts/build-linux.sh --version 1.99.1 --skip-doctor
+bash scripts/build-linux.sh --version 1.99.1 --arch x64 --skip-doctor
 ```
 
 保留临时目录：
 
 ```bash
-bash scripts/build-linux.sh --version 1.99.1 --keep-staging
+bash scripts/build-linux.sh --version 1.99.1 --arch x64 --keep-staging
 ```
 
 离线容器测试：
 
 ```bash
+# x64，RHEL 系
 bash scripts/test-linux-docker.sh \
-  --bundle dist/rust-portable-v1.99.1-linux-x64.tar.gz
+  --bundle dist/rust-portable-v1.99.1-linux-x64.tar.gz \
+  --arch x64 --image oraclelinux:8 --platform linux/amd64
+
+# arm64，Debian 系
+bash scripts/test-linux-docker.sh \
+  --bundle dist/rust-portable-v1.99.1-linux-arm64.tar.gz \
+  --arch arm64 --image debian:12 --platform linux/arm64
 ```
 
-测试使用 `oraclelinux:8`。
-容器先联网安装 gcc、g++、make、tar、xz。
+`--arch` 省略时从资产名推断。
+arm64 默认使用 `debian:12`，x64 默认使用 `oraclelinux:8`。
+容器先联网安装 gcc、g++、make、tar、xz、findutils。
 然后容器在 `--network none` 下安装、自检、补装组件和卸载。
 
 Linux 包不使用 rustup。
@@ -270,23 +303,33 @@ certutil -hashfile rust-portable-v1.99.1-windows-x64.zip SHA256
 1. 在一个新目录解压 tar.gz。
 2. 确认顶层目录是 `rust-portable/`。
 3. 确认目录中有 `linux/packages/SHA256SUMS`。
-4. 运行离线容器测试：
+4. 确认 `BUILD-INFO.txt` 的 `Rust target` 与 `uname -m` 一致。
+5. 运行离线容器测试：
+   - x64：`oraclelinux:8`（RHEL 系）。
+   - arm64：`debian:12`（Debian 系）。
 
 ```bash
 bash scripts/test-linux-docker.sh \
-  --bundle dist/rust-portable-v1.99.1-linux-x64.tar.gz
+  --bundle dist/rust-portable-v1.99.1-linux-x64.tar.gz \
+  --arch x64 --platform linux/amd64
+
+bash scripts/test-linux-docker.sh \
+  --bundle dist/rust-portable-v1.99.1-linux-arm64.tar.gz \
+  --arch arm64 --platform linux/arm64
 ```
 
 容器测试执行安装、自检、示例、补装组件和卸载。
-5. 在干净的 RHEL 8/9 或 Oracle Linux 8/9 机器断网安装一次。
-6. 运行 `doctor.sh` 和示例。
-7. 校验 SHA256：
+6. 在干净的目标系统断网安装一次：
+   - RHEL 8/9、Oracle Linux 8/9、CentOS Stream。
+   - Debian 12、Ubuntu 22.04/24.04。
+7. 运行 `doctor.sh` 和示例。
+8. 校验 SHA256：
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-输出必须与 `SHA256SUMS` 中的 Linux 行一致。
+输出必须与 `SHA256SUMS` 中对应架构的行一致。
 
 修订版把示例中的 `v1.99.1` 替换为 `v1.99.1-r2`。
 
@@ -320,7 +363,7 @@ gh auth login
 合并校验和：
 
 ```bash
-cat dist/SHA256SUMS dist/SHA256SUMS.linux > dist/SHA256SUMS.merged
+cat dist/SHA256SUMS dist/SHA256SUMS.linux-* > dist/SHA256SUMS.merged
 mv dist/SHA256SUMS.merged dist/SHA256SUMS
 ```
 
@@ -330,6 +373,7 @@ mv dist/SHA256SUMS.merged dist/SHA256SUMS
 gh release create v1.99.1 \
   dist/rust-portable-v1.99.1-windows-x64.zip \
   dist/rust-portable-v1.99.1-linux-x64.tar.gz \
+  dist/rust-portable-v1.99.1-linux-arm64.tar.gz \
   dist/SHA256SUMS \
   --title "rust-portable v1.99.1" \
   --notes-file docs/release-notes/v1.99.1.md \
@@ -351,6 +395,7 @@ gh release edit v1.99.1 --draft=false
 gh release create v1.99.1-r2 \
   dist/rust-portable-v1.99.1-r2-windows-x64.zip \
   dist/rust-portable-v1.99.1-r2-linux-x64.tar.gz \
+  dist/rust-portable-v1.99.1-r2-linux-arm64.tar.gz \
   dist/SHA256SUMS \
   --title "rust-portable v1.99.1-r2" \
   --notes-file docs/release-notes/v1.99.1-r2.md \
@@ -363,9 +408,10 @@ gh release create v1.99.1-r2 \
 
 ```bash
 gh release download v1.99.1 -p SHA256SUMS -O dist/SHA256SUMS.existing
-cat dist/SHA256SUMS.existing dist/SHA256SUMS.linux > dist/SHA256SUMS
+cat dist/SHA256SUMS.existing dist/SHA256SUMS.linux-* > dist/SHA256SUMS
 gh release upload v1.99.1 \
   dist/rust-portable-v1.99.1-linux-x64.tar.gz \
+  dist/rust-portable-v1.99.1-linux-arm64.tar.gz \
   dist/SHA256SUMS --clobber
 ```
 
@@ -379,7 +425,7 @@ gh release upload v1.99.1 \
 ### 平台
 
 - Windows 10/11 x64
-- Linux x64（RHEL 系，glibc 2.17+）
+- Linux x64 和 Linux arm64（RHEL 系、Debian、Ubuntu，glibc 2.17+）
 
 ### 工具链
 
@@ -388,13 +434,15 @@ gh release upload v1.99.1 \
 - rustup 1.29.2（仅 Windows）
 - MinGW-w64 GCC 16.2.0（仅 Windows）
 - Windows target: x86_64-pc-windows-gnu
-- Linux target: x86_64-unknown-linux-gnu
+- Linux x64 target: x86_64-unknown-linux-gnu
+- Linux arm64 target: aarch64-unknown-linux-gnu
 - Linux 组件：rustc、cargo、rust-std、rustfmt、clippy、rust-analyzer、rust-src
 
 ### 资产
 
 - rust-portable-v1.99.1-windows-x64.zip
 - rust-portable-v1.99.1-linux-x64.tar.gz
+- rust-portable-v1.99.1-linux-arm64.tar.gz
 - SHA256SUMS
 
 修订版把文件名中的 `v1.99.1` 替换为 `v1.99.1-r2`。
@@ -408,8 +456,10 @@ gh release upload v1.99.1 \
 
 ### 安装（Linux）
 
-1. 解压到不含空格的路径。
-2. 安装依赖：`sudo dnf install -y gcc gcc-c++ make`。
+1. 下载与 `uname -m` 对应的资产，解压到不含空格的路径。
+2. 安装依赖：
+   - RHEL 系：`sudo dnf install -y gcc gcc-c++ make`。
+   - Debian/Ubuntu：`sudo apt-get update && sudo apt-get install -y gcc g++ make`。
 3. 系统级安装：`sudo linux/install.sh`。
 4. 打开新终端。
 5. 运行 `/opt/rust-portable/share/rust-portable/doctor.sh`。
@@ -418,7 +468,8 @@ gh release upload v1.99.1 \
 
 - Windows 路径不能包含空格。
 - Linux 安装前缀不能包含空格。
-- 仅支持 x64。
+- Windows 仅支持 x64。
+- Linux 支持 x86_64 和 aarch64，不支持 i686 和 musl。
 - Linux 包不包含 GCC；GCC 由系统仓库提供。
 - Linux 包默认不包含 rust-docs 和 llvm-tools。
 - 第三方 crate 仍需要内网镜像或 vendor 目录。
@@ -471,7 +522,7 @@ gh workflow run Release --ref main -f dry_run=true
 gh workflow run Release --ref main -f revision=r2 -f dry_run=true
 ```
 
-dry run 会完整执行两个平台的工具链准备、打包、自检和 Linux 离线容器测试，但不会改动标签和 Release。
+dry run 会完整执行 Windows 和 Linux 两个架构的工具链准备、打包、自检和 Linux 离线容器测试，但不会改动标签和 Release。
 例如 `v1.99.1` 已手动发布时，dry run 不会产生版本冲突。
 产物在对应 run 的 Artifacts 中下载，保留 7 天。
 
@@ -480,15 +531,18 @@ dry run 会完整执行两个平台的工具链准备、打包、自检和 Linux
 1. `resolve`：读取 `VERSION`，解析标签或 `revision` 输入，生成 `tag` 和 `asset_version`；dry run 时跳过 Release 检查。
 2. `build-windows`：在 `windows-latest` 上运行 `prepare-windows.ps1 -RustVersion <VERSION>`，安装同一版本的 Rust。
 3. 运行 `build-windows.ps1 -Version <VERSION> -Revision <REVISION>`，校验 `rustc --version` 等于 Rust 版本，然后打包、自检、生成 SHA256。
-4. `build-linux`：在 `ubuntu-latest` 上运行 `prepare-linux.sh` 和 `build-linux.sh --revision <REVISION>`。
-5. 运行 `test-linux-docker.sh`，在 `oraclelinux:8` 容器中做离线测试。
-6. `publish`：分别下载两个 artifact，合并 `SHA256SUMS`，创建或复用 Release，上传 ZIP、tar.gz 和校验和，最后发布；dry run 时跳过。
+4. `build-linux`：矩阵构建 x64 和 arm64。
+   - x64 在 `ubuntu-latest` 上运行，测试镜像为 `oraclelinux:8`。
+   - arm64 在 `ubuntu-24.04-arm` 上运行，测试镜像为 `debian:12`。
+5. 每个架构运行 `prepare-linux.sh`、`build-linux.sh --arch <ARCH>` 和 `test-linux-docker.sh`。
+6. `publish`：下载全部 artifact，合并 `SHA256SUMS`，创建或复用 Release，上传 ZIP、两个 tar.gz 和校验和，最后发布；dry run 时跳过。
 
 正常发布的资产名：
 
 ```text
 rust-portable-v1.99.1-windows-x64.zip
 rust-portable-v1.99.1-linux-x64.tar.gz
+rust-portable-v1.99.1-linux-arm64.tar.gz
 ```
 
 修订发布的资产名：
@@ -496,14 +550,16 @@ rust-portable-v1.99.1-linux-x64.tar.gz
 ```text
 rust-portable-v1.99.1-r2-windows-x64.zip
 rust-portable-v1.99.1-r2-linux-x64.tar.gz
+rust-portable-v1.99.1-r2-linux-arm64.tar.gz
 ```
 
 工作流启用前，必须先确认：
 
 - 仓库 Settings → Actions → General → Workflow permissions 允许读写。
+- 仓库可以使用 arm64 托管运行器（`ubuntu-24.04-arm`）。
 - 固定版本的下载地址和 SHA256 不变。
 - Windows 自检通过。
-- Linux 离线容器测试通过。
+- Linux x64 和 arm64 离线容器测试通过。
 - 大文件资产没有超过 GitHub 单文件 2 GiB 限制。
 
 ## 8. 平台资产命名
@@ -511,21 +567,22 @@ rust-portable-v1.99.1-r2-linux-x64.tar.gz
 ```text
 rust-portable-v<version>[-r<N>]-windows-x64.zip
 rust-portable-v<version>[-r<N>]-linux-x64.tar.gz
+rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz
 ```
 
 全部资产上传到同一个 Release。
 每个 Release 附带一个 `SHA256SUMS`。
 修订版使用独立 Release 标签 `v<version>-r<N>`。
-`SHA256SUMS` 包含 Windows 和 Linux 两行。
+`SHA256SUMS` 包含 Windows、Linux x64 和 Linux arm64 三行。
 
 本地构建时：
 
 - Windows 脚本写 `dist/SHA256SUMS`。
-- Linux 脚本写 `dist/SHA256SUMS.linux`。
+- Linux 脚本写 `dist/SHA256SUMS.linux-<arch>`，例如 `SHA256SUMS.linux-x64`。
 - 手动发布前合并：
 
 ```bash
-cat dist/SHA256SUMS dist/SHA256SUMS.linux > dist/SHA256SUMS.merged
+cat dist/SHA256SUMS dist/SHA256SUMS.linux-* > dist/SHA256SUMS.merged
 mv dist/SHA256SUMS.merged dist/SHA256SUMS
 ```
 
