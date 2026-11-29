@@ -2,8 +2,9 @@
 
 ## 未发布
 
-- 新增 `Publish npm` 工作流。工作流发布已有 Release 的 npm 包。
-- Release 工作流支持可选自动发布 npm 包。设置仓库变量 `NPM_AUTO_PUBLISH=true` 后启用。
+- Release 工作流新增 npm 发布作业。作业使用 Trusted Publishing，不需要 token。
+- 设置仓库变量 `NPM_AUTO_PUBLISH=true` 后，Release 工作流自动发布 npm 包。
+- `scripts/npm/publish.mjs` 支持 npm Trusted Publishing。
 - `scripts/npm/build.mjs` 支持合并的 `SHA256SUMS`。
 
 ## 1.100.0 - 2026-11-29

@@ -9,6 +9,7 @@
 //   node scripts/npm/publish.mjs
 //   node scripts/npm/publish.mjs --dry-run
 //   node scripts/npm/publish.mjs --allow-partial
+//   NPM_TRUSTED_PUBLISHING=1 node scripts/npm/publish.mjs  # GitHub Actions OIDC
 //   NPM_PROVENANCE=1 node scripts/npm/publish.mjs   # optional; CI with id-token only
 
 import fs from 'node:fs';
@@ -19,6 +20,8 @@ import { fileURLToPath } from 'node:url';
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const dryRun = process.argv.includes('--dry-run');
 const allowPartial = process.argv.includes('--allow-partial');
+const trustedPublishing = process.argv.includes('--trusted-publishing')
+  || process.env.NPM_TRUSTED_PUBLISHING === '1';
 const dirIndex = process.argv.indexOf('--dir');
 const root = dirIndex >= 0 && process.argv[dirIndex + 1]
   ? path.resolve(process.argv[dirIndex + 1])
@@ -90,11 +93,13 @@ function isPublished(name, version) {
 }
 
 const user = whoami();
-if (!user && !dryRun) {
-  fail('Not logged in to npm. Run `npm login` or set NODE_AUTH_TOKEN.');
+if (!user && !dryRun && !trustedPublishing) {
+  fail('Not logged in to npm. Run `npm login`, set NODE_AUTH_TOKEN, or use trusted publishing.');
 }
 if (user) {
   console.log(`[publish-npm] Publishing as ${user}`);
+} else if (trustedPublishing) {
+  console.log('[publish-npm] Using npm trusted publishing (OIDC).');
 }
 
 const platformKeys = fs.readdirSync(root, { withFileTypes: true })

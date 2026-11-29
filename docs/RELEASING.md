@@ -601,8 +601,9 @@ GitHub Actions 的 `publish` 会自动完成合并。
 
 npm 发布默认是可选的人工操作。
 npm 发布默认不属于 Release 流程。
-可以用 `Publish npm` 工作流发布。
-设置仓库变量 `NPM_AUTO_PUBLISH=true` 后，Release 工作流自动调用该工作流。
+可以使用 Release 工作流的 npm 作业发布。
+设置仓库变量 `NPM_AUTO_PUBLISH=true` 后，Release 工作流自动发布 npm 包。
+npm 发布使用 Trusted Publishing，不保存 token。
 完整步骤见 `docs/NPM-PUBLISHING.md`。
 用户安装说明见 `docs/NPM.md`。
 

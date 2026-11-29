@@ -12,7 +12,7 @@ npm 包支持：
 
 npm 发布默认是单独的操作。
 npm 发布默认不属于 Release 流程。
-维护者可以用 `Publish npm` 工作流发布，也可以在本地发布，或跳过。
+维护者可以用 Release 工作流的 npm 作业发布，也可以在本地发布，或跳过。
 
 用户安装说明见 `docs/NPM.md`。
 
@@ -298,47 +298,82 @@ NPM_PROVENANCE=1 node scripts/npm/publish.mjs
 
 ### 9.2 用 GitHub Actions 发布
 
-仓库包含 `Publish npm` 工作流。
-工作流文件：`.github/workflows/publish-npm.yml`。
+npm 发布作业在 Release 工作流中。
+工作流文件：`.github/workflows/release.yml`。
+作业名：`publish-npm`。
 
-工作流执行以下动作：
+工作流使用 npm Trusted Publishing。
+工作流不保存 npm token。
+GitHub OIDC 提供短时凭证。
+provenance 自动生成。
 
-1. 下载 Release 资产。
-2. 校验 SHA256。
-3. 生成 npm 包。
-4. 按顺序发布。
+要求：
 
-一次性准备：
+- npm CLI 11.5.1 或更新版本。
+- Node.js 22.14.0 或更新版本。
+- GitHub 托管运行器。
+- 仓库和包都是公开的。
+- 作业有 `id-token: write` 权限。
 
-1. 创建 npm access token。
-   token 需要发布 `@ihason` scope 的权限。
-   建议使用 automation token，或允许绕过 2FA 的 granular token。
-2. 打开仓库 Settings → Secrets and variables → Actions。
-3. 新增 secret `NPM_TOKEN`。
-4. 可选：新增变量 `NPM_SCOPE`。默认值：`ihason`。
+每个包都要配置 Trusted Publisher：
 
-手工发布：
+1. 打开 npm 包设置。
+2. 找到 Trusted Publisher。
+3. 选择 GitHub Actions。
+4. 填写组织或用户：`HasonHuang`。
+5. 填写仓库：`rust-portable`。
+6. 填写工作流文件名：`release.yml`。
+7. 保存。
 
-1. 打开 Actions → Publish npm。
-2. 点击 Run workflow。
-3. 输入 Release 标签，例如 `v1.100.0`。
-4. 第一次运行保持 `dry_run=true`。
-5. 检查日志和构建结果。
-6. 再运行一次，设置 `dry_run=false`。
+本项目约 14 个包，全部需要配置：
 
-自动发布：
+```text
+@ihason/rust-portable
+@ihason/rust-portable-win32-x64
+@ihason/rust-portable-linux-x64
+@ihason/rust-portable-linux-arm64
+@ihason/rust-portable-<platform>-chunk-NN
+```
 
-1. 新增仓库变量 `NPM_AUTO_PUBLISH=true`。
-2. 确认 `NPM_TOKEN` 已设置。
-3. 下次 Release 工作流成功后，`publish-npm` 作业自动运行。
+注意：
 
-自动发布只在 Release 已发布时运行。
-草稿 Release 和 dry run 不触发自动发布。
-工作流使用 `npm` 环境。可以给该环境添加审批规则。
+- Trusted Publisher 只能给已存在的包配置。
+- 新包必须先发布一次。第一次发布使用本地 `npm login`，或使用临时 token。
+- 新建的 Trusted Publisher 配置必须在 2 天内完成第一次成功发布。否则配置过期。
+- 配置不能修改。需要删除后重建。
 
+首次发布新包的流程：
+
+1. 在本地登录 npm。
+2. 构建并发布一次。
+
+```bash
+npm login
+NPM_SCOPE=ihason node scripts/npm/build.mjs
+node scripts/npm/publish.mjs
+```
+
+3. 给全部包配置 Trusted Publisher。
+4. 删除临时 token。不要保留长期 token。
+
+启用自动发布：
+
+1. 给全部包配置 Trusted Publisher。
+2. 新增仓库变量 `NPM_AUTO_PUBLISH=true`。
+3. 发布新 Release。
+
+`publish-npm` 作业在 GitHub Release 发布后运行。
+草稿 Release 不运行。
+dry run 不运行。
+
+失败重试：
+
+1. 打开失败的 Release 运行。
+2. 点击 Re-run failed jobs。
+3. 只重跑失败的作业。
+
+已发布的包会跳过。
 npm 版本不能覆盖。
-发布失败时，修复问题后重新运行工作流。
-工作流会跳过已发布的包。
 
 ## 10. 验证发布
 
@@ -534,8 +569,10 @@ npx @ihason/rust-portable setup
 - [ ] 入口包包含三个平台包。
 - [ ] 平台包包含正确分片。
 - [ ] `node scripts/npm/publish.mjs --dry-run` 通过。
-- [ ] 使用 Actions 时，`NPM_TOKEN` secret 已设置。
+- [ ] 使用 Actions 时，全部包已配置 Trusted Publisher。
+- [ ] Trusted Publisher 的工作流文件名为 `release.yml`。
 - [ ] `NPM_AUTO_PUBLISH` 变量符合预期。
+- [ ] 新包已完成第一次发布。
 
 发布后：
 

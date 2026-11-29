@@ -363,13 +363,100 @@ jobs:
       - resolve
       - publish
     if: needs.resolve.outputs.dry_run != 'true' && needs.resolve.outputs.draft != 'true' && vars.NPM_AUTO_PUBLISH == 'true'
-    uses: ./.github/workflows/publish-npm.yml
-    with:
-      tag: ${{ needs.resolve.outputs.tag }}
-      dry_run: false
-      provenance: true
-    secrets:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Update npm for trusted publishing
+        run: |
+          set -euo pipefail
+          npm install --global npm@^11.5.1
+          npm --version
+
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          ASSET_VERSION: ${{ needs.resolve.outputs.asset_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download "$TAG" --dir dist \
+            --pattern "rust-portable-v${ASSET_VERSION}-windows-x64.zip" \
+            --pattern "rust-portable-v${ASSET_VERSION}-linux-x64.tar.gz" \
+            --pattern "rust-portable-v${ASSET_VERSION}-linux-arm64.tar.gz" \
+            --pattern "SHA256SUMS"
+
+      - name: Split the merged checksum file
+        working-directory: dist
+        env:
+          ASSET_VERSION: ${{ needs.resolve.outputs.asset_version }}
+        run: |
+          set -euo pipefail
+
+          for asset in windows-x64.zip linux-x64.tar.gz linux-arm64.tar.gz; do
+            grep -E "  rust-portable-v${ASSET_VERSION}-${asset}$" SHA256SUMS \
+              > "sums.${asset}"
+            test -s "sums.${asset}"
+          done
+
+          mv sums.windows-x64.zip SHA256SUMS
+          mv sums.linux-x64.tar.gz SHA256SUMS.linux-x64
+          mv sums.linux-arm64.tar.gz SHA256SUMS.linux-arm64
+
+          sha256sum -c SHA256SUMS
+          sha256sum -c SHA256SUMS.linux-x64
+          sha256sum -c SHA256SUMS.linux-arm64
+
+      - name: Build npm packages
+        env:
+          NPM_SCOPE: ${{ vars.NPM_SCOPE || 'ihason' }}
+          REVISION: ${{ needs.resolve.outputs.revision }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ -n "$REVISION" ]; then
+            args+=("$REVISION")
+          fi
+          node scripts/npm/build.mjs "${args[@]}"
+
+      - name: Publish npm packages with trusted publishing
+        env:
+          NPM_TRUSTED_PUBLISHING: '1'
+        run: node scripts/npm/publish.mjs --dir build/npm
+
+      - name: Verify the published package
+        env:
+          NPM_SCOPE: ${{ vars.NPM_SCOPE || 'ihason' }}
+          PKG_VERSION: ${{ needs.resolve.outputs.asset_version }}
+        run: |
+          set -euo pipefail
+          npm view "@${NPM_SCOPE}/rust-portable@${PKG_VERSION}" version
+
+      - name: Write npm job summary
+        if: ${{ always() }}
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          REVISION: ${{ needs.resolve.outputs.revision }}
+        run: |
+          {
+            echo "### npm publish"
+            echo ""
+            echo "- Tag: \`$TAG\`"
+            echo "- Rust version: \`$VERSION\`"
+            echo "- Packaging revision: \`$REVISION\`"
+            echo "- Authentication: npm trusted publishing (OIDC)"
+          } >> "$GITHUB_STEP_SUMMARY"
