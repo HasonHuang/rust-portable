@@ -347,6 +347,8 @@ npx --yes @ihason/rust-portable setup
 npm view @ihason/rust-portable optionalDependencies
 ```
 
+平台包在 registry 中存在，但仍然提示未安装时，清除 npx 缓存。见 8.10。
+
 ### 8.3 平台包已安装但没有 setup.js
 
 手工运行：
@@ -432,6 +434,38 @@ npx --yes @ihason/rust-portable setup
 ```
 
 或手工运行平台包的 `setup.js`，见 8.3。
+
+### 8.10 npx 缓存缺少平台包
+
+错误：
+
+```text
+[rust-portable] ERROR: the platform package @ihason/rust-portable-linux-arm64 is not installed.
+```
+
+原因：
+
+- 第一次运行 npx 时，npm registry 还没有完成复制。
+- 平台包安装失败。
+- npx 缓存了不完整的结果。
+
+处理：
+
+Linux 和 macOS：
+
+```bash
+rm -rf ~/.npm/_npx
+npx @ihason/rust-portable setup
+```
+
+Windows PowerShell：
+
+```powershell
+Remove-Item -Recurse -Force "$env:LOCALAPPDATA\npm-cache\_npx"
+npx @ihason/rust-portable setup
+```
+
+清理后，npm 会重新安装平台包。
 
 ## 9. 离线说明
 

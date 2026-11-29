@@ -67,7 +67,10 @@ try {
 } catch {
   fail(
     `the platform package ${platformPackage} is not installed.\n` +
-    'Do not use --omit=optional, --no-optional or --ignore-scripts.'
+    'Do not use --omit=optional, --no-optional or --ignore-scripts.\n' +
+    'If an earlier install failed, clear the npx cache and run setup again:\n' +
+    '  Linux/macOS: rm -rf ~/.npm/_npx\n' +
+    '  Windows:     Remove-Item -Recurse -Force "$env:LOCALAPPDATA\\npm-cache\\_npx"'
   );
 }
 

@@ -6,6 +6,7 @@
 - 设置仓库变量 `NPM_AUTO_PUBLISH=true` 后，Release 工作流自动发布 npm 包。
 - Release 工作流新增 `npm_only` 手动入口，用于发布已有 Release 的 npm 包。
 - npm 发布后的验证增加重试，容忍 registry 复制延迟。
+- npm CLI 的平台包缺失提示增加 npx 缓存清理步骤。
 - `scripts/npm/publish.mjs` 支持 npm Trusted Publishing。
 - `scripts/npm/build.mjs` 支持合并的 `SHA256SUMS`。
 
