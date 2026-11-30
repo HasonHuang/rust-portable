@@ -1,7 +1,8 @@
 # Changelog
 
-## 未发布
+## 1.100.1 - 2026-11-30
 
+- 升级 Rust 到 1.100.1。
 - 版本设置改为 `versions.env`。`RUST_VERSION` 是 Rust 工具链版本，`RELEASE_VERSION` 是发布版本。
 - 工作流直接读取 `versions.env`。删除 `revision` 输入和标签版本解析。
 - 构建脚本不再接收版本参数。脚本只读取 `versions.env`。
