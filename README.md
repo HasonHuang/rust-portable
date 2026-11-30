@@ -10,55 +10,16 @@ Linux 使用离线安装包。
 修订包的文件名包含 `-r<N>`，例如 `-r2`。
 只修改打包内容、不升级 Rust 时，使用修订号。
 
-## 下载与安装（Release）
+## 安装
 
-从 GitHub Release 下载。普通用户不需要克隆仓库。
+支持两种安装方式：
 
-1. 打开 <https://github.com/HasonHuang/rust-portable/releases/latest>。
-2. 下载对应平台的资产和同一 Release 的 `SHA256SUMS`。
+- **npx 安装**：推荐。自动下载、解压并配置环境。
+- **手动安装**：从 GitHub Release 下载压缩包并手动安装。
 
-| 平台 | 资产 |
-| --- | --- |
-| Windows 10/11 x64 | `rust-portable-v<version>[-r<N>]-windows-x64.zip` |
-| Linux x64（RHEL 系、Debian、Ubuntu） | `rust-portable-v<version>[-r<N>]-linux-x64.tar.gz` |
-| Linux arm64（RHEL 系、Debian、Ubuntu） | `rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz` |
+### 方式一：npx 安装（推荐）
 
-修订包示例：`rust-portable-v1.100.0-r2-windows-x64.zip`。
-
-3. 校验压缩包。
-4. 解压压缩包。解压后有一个 `rust-portable/` 目录。
-5. 按平台安装。
-
-### Windows 安装
-
-1. 打开 `rust-portable` 目录。
-2. 运行 `windows\configure-env.bat`。
-3. 重新打开终端。
-4. 运行 `windows\doctor.bat`。
-
-### Linux 安装
-
-1. 打开 `rust-portable` 目录。
-2. 安装系统依赖。RHEL 系使用 `sudo dnf install -y gcc gcc-c++ make tar xz findutils`。
-   Debian 和 Ubuntu 使用 `sudo apt-get update && sudo apt-get install -y gcc g++ make tar xz-utils findutils`。
-3. 系统级安装：`sudo linux/install.sh`。默认前缀为 `/opt/rust-portable`。
-   无参数时脚本交互式询问参数。
-4. 用户级安装：`linux/install.sh`。默认前缀为 `~/.local/rust-portable`。
-   非交互式安装使用 `--non-interactive`。
-5. 打开新终端，或运行 `. /opt/rust-portable/share/rust-portable/env.sh`。
-6. 运行 `/opt/rust-portable/share/rust-portable/doctor.sh`。
-
-下载与 `uname -m` 对应的资产。
-`x86_64` 使用 `linux-x64` 资产。
-`aarch64` 使用 `linux-arm64` 资产。
-安装脚本会拒绝架构不匹配的安装包。
-
-用户级安装时，把第 5、6 步的 `/opt/rust-portable` 换成 `$HOME/.local/rust-portable`。
-
-### npm 安装（Windows x64、Linux x64、Linux arm64）
-
-npm 包支持 Windows x64、Linux x64 和 Linux arm64。
-推荐使用 npx 安装：
+适用于 Windows x64、Linux x64 和 Linux arm64。
 
 ```bash
 npx @ihason/rust-portable setup
@@ -86,10 +47,10 @@ npx @ihason/rust-portable setup --system
 不要用 `sudo npx`。
 setup 只在需要时对安装脚本使用 sudo。
 
-Windows 指定目录：
+Windows 指定目录（路径可以包含空格）：
 
 ```powershell
-npx @ihason/rust-portable setup --dir D:\rust-portable
+npx @ihason/rust-portable setup --dir "D:\Program Files\rust-portable"
 ```
 
 Linux 指定前缀：
@@ -120,7 +81,7 @@ npm 会在缓存中保留分片包。
 npm install @ihason/rust-portable
 ```
 
-`npm install` 只把工具链解压到当前目录的 `rust-portable`。
+`npm install` 只把工具链解压到当前目录的 `rust-portable`，不配置环境变量。
 Windows 安装后运行 `windows\configure-env.bat`。
 Linux 安装后运行 `bash rust-portable/linux/install.sh`。
 
@@ -129,7 +90,55 @@ Linux 安装前缀必须是绝对路径，不能包含空格。
 
 完整安装、升级、卸载和故障排查见 `docs/NPM.md`。
 
-### 校验
+### 方式二：手动安装
+
+从 GitHub Release 下载压缩包。普通用户不需要克隆仓库。
+
+1. 打开 <https://github.com/HasonHuang/rust-portable/releases/latest>。
+2. 下载对应平台的资产和同一 Release 的 `SHA256SUMS`。
+
+| 平台 | 资产 |
+| --- | --- |
+| Windows 10/11 x64 | `rust-portable-v<version>[-r<N>]-windows-x64.zip` |
+| Linux x64（RHEL 系、Debian、Ubuntu） | `rust-portable-v<version>[-r<N>]-linux-x64.tar.gz` |
+| Linux arm64（RHEL 系、Debian、Ubuntu） | `rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz` |
+
+修订包示例：`rust-portable-v1.100.0-r2-windows-x64.zip`。
+
+3. 校验压缩包。命令见下面的“校验下载的压缩包”。
+4. 解压压缩包。解压后有一个 `rust-portable/` 目录。
+5. 按平台安装。
+
+#### Windows 手动安装
+
+1. 打开 `rust-portable` 目录。
+2. 运行 `windows\configure-env.bat`。
+3. 重新打开终端。
+4. 运行 `windows\doctor.bat`。
+
+Windows 安装目录可以包含空格，例如 `D:\Program Files\rust-portable`。
+
+#### Linux 手动安装
+
+1. 打开 `rust-portable` 目录。
+2. 安装系统依赖。RHEL 系使用 `sudo dnf install -y gcc gcc-c++ make tar xz findutils`。
+   Debian 和 Ubuntu 使用 `sudo apt-get update && sudo apt-get install -y gcc g++ make tar xz-utils findutils`。
+3. 系统级安装：`sudo linux/install.sh`。默认前缀为 `/opt/rust-portable`。
+   无参数时脚本交互式询问参数。
+4. 用户级安装：`linux/install.sh`。默认前缀为 `~/.local/rust-portable`。
+   非交互式安装使用 `--non-interactive`。
+5. 打开新终端，或运行 `. /opt/rust-portable/share/rust-portable/env.sh`。
+6. 运行 `/opt/rust-portable/share/rust-portable/doctor.sh`。
+
+下载与 `uname -m` 对应的资产。
+`x86_64` 使用 `linux-x64` 资产。
+`aarch64` 使用 `linux-arm64` 资产。
+安装脚本会拒绝架构不匹配的安装包。
+
+用户级安装时，把第 5、6 步的 `/opt/rust-portable` 换成 `$HOME/.local/rust-portable`。
+Linux 安装前缀必须是绝对路径，不能包含空格。
+
+#### 校验下载的压缩包
 
 Windows：
 
@@ -149,7 +158,7 @@ Windows 解压路径可以包含空格。
 Linux 安装前缀不能包含空格。
 `BUILD-INFO.txt` 记录版本、构建时间、Rust 版本和平台信息。
 
-## 1. 平台与目录
+## 平台与目录
 
 | 平台 | 目录 | 状态 | 内容 |
 | --- | --- | --- | --- |
@@ -190,12 +199,12 @@ Linux 工具链是 ELF 二进制文件。
 两个平台的工具链不能互换运行。
 `shared/` 只放平台无关的文件。
 
-## 2. Windows 平台
+## Windows 平台
 
 Windows 使用便携包。
 目标电脑不需要安装 Rust、Visual Studio 或 MinGW。
 
-### 2.1 前置条件
+### 前置条件
 
 - Windows 10 或 Windows 11，x64。
 - 路径可以包含空格，例如 `D:\Program Files\rust-portable`。
@@ -203,7 +212,7 @@ Windows 使用便携包。
 
 > 已验证 WinLibs MinGW GCC 16.2 在含空格路径下可以编译 C 程序。
 
-### 2.2 安装
+### 安装
 
 1. 复制整个 `rust-portable` 目录到目标位置。
 2. 打开 `windows` 目录。
@@ -237,7 +246,7 @@ Windows 使用便携包。
 
 移动目录后，在新位置重新运行 `configure-env.bat`。
 
-### 2.3 临时使用
+### 临时使用
 
 - 双击 `windows\open-shell.bat`。
 - 在 cmd 中运行 `call "D:\rust-portable\windows\env.bat"`。
@@ -248,7 +257,7 @@ Windows 使用便携包。
 - 不要直接双击 `env.bat`。进程退出后，环境变量消失。
 - PowerShell 命令前面的点不能省略。
 
-### 2.4 验证
+### 验证
 
 ```bat
 cd /d D:\rust-portable
@@ -265,7 +274,7 @@ Toolchain: windows / x86_64
 
 `where rustc` 必须指向 `windows\cargo\bin\rustc.exe`。
 
-### 2.5 更新与扩展
+### 更新与扩展
 
 ```bat
 call "D:\rust-portable\windows\env.bat"
@@ -289,14 +298,14 @@ cargo install cargo-watch
 
 Cargo 子命令安装到本包目录。
 
-## 3. Linux 平台
+## Linux 平台
 
 Linux 使用离线安装包。
 Linux 包不使用 rustup。
 Linux 包把 Rust 组件安装到独立前缀。
 组件安装和自检不需要网络。
 
-### 3.1 适用平台
+### 适用平台
 
 - Linux x64（`x86_64`）和 Linux arm64（`aarch64`）。
 - RHEL 系发行版：RHEL、CentOS、Rocky、AlmaLinux、Oracle Linux、openEuler、麒麟。
@@ -307,7 +316,7 @@ Linux 包把 Rust 组件安装到独立前缀。
   - Oracle Linux 8.10 x86_64（离线安装和组件运行）。
   - Debian 12 arm64（CI 离线容器测试）。
 
-### 3.2 前置条件
+### 前置条件
 
 安装 Rust 不需要 C 编译器。
 编译 Rust 程序需要 gcc、g++ 和 make。
@@ -331,7 +340,7 @@ sudo apt-get install -y gcc g++ make tar xz-utils findutils
 普通用户需要 `sudo` 权限。
 Linux 安装前缀不能包含空格。
 
-### 3.3 安装
+### 安装
 
 解压与 `uname -m` 对应的资产：
 
@@ -399,7 +408,7 @@ sudo linux/install.sh --prefix /opt/rust-portable --no-path --skip-doctor
 | `--interactive` | 强制交互式安装，需要终端 |
 | `--non-interactive` | 不提问，使用参数和默认值 |
 
-### 3.4 激活环境
+### 激活环境
 
 系统级安装写入 `/etc/profile.d/rust-portable.sh`。
 用户级安装写入 `~/.bashrc` 和 `~/.bash_profile`。
@@ -420,7 +429,7 @@ zsh 写入 `~/.zshrc`。
 
 `env.sh` 可以重复执行。它不会重复添加 PATH。
 
-### 3.5 自检与示例
+### 自检与示例
 
 ```bash
 /opt/rust-portable/share/rust-portable/doctor.sh
@@ -445,7 +454,7 @@ arm64 的第二行是 `Toolchain: linux / aarch64`。
 `doctor.sh` 检查 rustc、cargo、rustfmt、clippy、rust-analyzer、gcc、g++ 和 make。
 它还会离线编译并运行临时 Rust 项目和 C 测试程序。
 
-### 3.6 组件
+### 组件
 
 安装包包含：
 
@@ -470,7 +479,7 @@ arm64 使用 `aarch64-unknown-linux-gnu` 的组件包。
 文件名中的版本按 `VERSION` 替换。
 补装组件不改变 Rust 版本。
 
-### 3.7 升级与卸载
+### 升级与卸载
 
 安装新的 Rust 版本：
 
@@ -493,7 +502,7 @@ sudo /opt/rust-portable/share/rust-portable/uninstall.sh --yes
 卸载脚本删除安装前缀和 shell 配置块。
 它保留 `~/.cargo`。
 
-### 3.8 离线说明
+### 离线说明
 
 工具链安装和自检不需要网络。
 第三方 crate 仍需要来源。
@@ -510,7 +519,7 @@ sudo /opt/rust-portable/share/rust-portable/uninstall.sh --yes
 export CARGO_NET_OFFLINE=true
 ```
 
-## 4. 常见问题
+## 常见问题
 
 **`rustc` 不是内部或外部命令（Windows）**
 
@@ -608,7 +617,7 @@ Windows 包解压后约 2.1 GB。
 Linux 安装后约 1.3 GB。
 Linux 离线安装包约 143 MB。
 
-## 5. 版本与许可
+## 版本与许可
 
 - 版本、下载地址、SHA256：`shared/VERSIONS.md`
 - 第三方许可说明：`shared/THIRD-PARTY-NOTICES.md`
@@ -619,7 +628,7 @@ MinGW-w64、GCC 和 WinLibs 使用各自的许可证。
 Linux 包只分发 Rust 官方组件。
 Linux 包不包含 GCC。GCC 由目标系统的软件仓库提供。
 
-## 6. 发布（维护者）
+## 发布（维护者）
 
 发布流程见 `docs/RELEASING.md`。
 
