@@ -151,11 +151,24 @@ function readText(file) {
 }
 
 function readRelease(directory) {
-  const version = readText(path.join(directory, 'VERSION')).trim();
+  const rustVersion = readText(path.join(directory, 'RUST_VERSION')).trim()
+    || readText(path.join(directory, 'VERSION')).trim();
+  const releaseVersion = readText(path.join(directory, 'RELEASE_VERSION')).trim();
   const buildInfo = readText(path.join(directory, 'BUILD-INFO.txt'));
   const match = /^Bundle revision:[ \t]*(\S+)[ \t]*$/m.exec(buildInfo);
-  const revision = match && match[1] !== 'none' ? match[1] : '';
-  return { version, revision };
+  let revision = match && match[1] !== 'none' ? match[1] : '';
+  if (!revision) {
+    const revisionMatch = /-r(\d+)$/.exec(releaseVersion);
+    if (revisionMatch) {
+      revision = `r${revisionMatch[1]}`;
+    }
+  }
+  return {
+    version: releaseVersion || rustVersion,
+    rustVersion,
+    releaseVersion,
+    revision
+  };
 }
 
 function installedInfo(directory, platform) {
@@ -203,9 +216,22 @@ function isEmptyDirectory(directory) {
   }
 }
 
+function releaseKey(info) {
+  if (info.releaseVersion) {
+    return info.releaseVersion;
+  }
+  if (info.version && info.revision) {
+    return `${info.version}-${info.revision}`;
+  }
+  return info.version || info.rustVersion || '';
+}
+
 function sameRelease(info, archive) {
-  return info.version === archive.bundleVersion
-    && (info.revision || '') === (archive.bundleRevision || '');
+  const archiveKey = archive.releaseVersion
+    || (archive.bundleRevision
+      ? `${archive.bundleVersion}-${archive.bundleRevision}`
+      : archive.bundleVersion);
+  return releaseKey(info) === (archiveKey || '');
 }
 
 module.exports = {

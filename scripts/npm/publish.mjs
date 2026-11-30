@@ -3,7 +3,8 @@
 //
 // Chunks are published first, then the platform packages, then the entry
 // package. A failed publish stops the run so the registry never exposes a
-// meta package whose chunks are missing.
+// meta package whose chunks are missing. Revision versions also get an r<N>
+// dist-tag after the publish.
 //
 // Usage:
 //   node scripts/npm/publish.mjs
@@ -152,6 +153,8 @@ for (const directory of platformDirs) {
 }
 
 const ordered = [...chunkDirs, ...platformDirs, metaDir];
+const revisionMatch = /-r(\d+)$/.exec(meta.version);
+const revisionTag = revisionMatch ? `r${revisionMatch[1]}` : '';
 
 for (const directory of ordered) {
   const { name, version } = readManifest(directory);
@@ -180,3 +183,13 @@ for (const directory of ordered) {
 }
 
 console.log(`\n[publish-npm] ${dryRun ? 'Dry run complete' : 'All packages published'}.`);
+
+// Revision releases also get a short dist-tag such as "r1". Users can install
+// an exact revision with "npm install package@r1".
+if (!dryRun && revisionTag) {
+  for (const directory of [...platformDirs, metaDir]) {
+    const { name, version } = readManifest(directory);
+    console.log(`\n[publish-npm] ${name}@${version} -> dist-tag ${revisionTag}`);
+    run(['dist-tag', 'add', `${name}@${version}`, revisionTag]);
+  }
+}

@@ -75,7 +75,8 @@ done
 
 [ -n "$PACKAGE" ] || die "missing component archive; use --help for usage"
 [ -f "$PACKAGE" ] || die "file not found: $PACKAGE"
-[ -f "$HELPERS_DIR/VERSION" ] || die "this is not a rust-portable installation: $HELPERS_DIR"
+[ -f "$HELPERS_DIR/RUST_VERSION" ] || [ -f "$HELPERS_DIR/VERSION" ] \
+    || die "this is not a rust-portable installation: $HELPERS_DIR"
 [ -x "$PREFIX/bin/rustc" ] || die "missing rustc under $PREFIX"
 [ "$(uname -s)" = "Linux" ] || die "this tool supports Linux only"
 HOST_MACHINE="$(uname -m)"
@@ -89,11 +90,15 @@ for tool in tar xz sha256sum; do
     command -v "$tool" >/dev/null 2>&1 || die "missing required tool: $tool"
 done
 
-INSTALLED_VERSION="$(tr -d '[:space:]' < "$HELPERS_DIR/VERSION")"
-[ -n "$INSTALLED_VERSION" ] || die "the installed VERSION file is empty"
+if [ -f "$HELPERS_DIR/RUST_VERSION" ]; then
+    INSTALLED_VERSION="$(tr -d '[:space:]' < "$HELPERS_DIR/RUST_VERSION")"
+else
+    INSTALLED_VERSION="$(tr -d '[:space:]' < "$HELPERS_DIR/VERSION")"
+fi
+[ -n "$INSTALLED_VERSION" ] || die "the installed version file is empty"
 case "$(basename -- "$PACKAGE")" in
     *"$INSTALLED_VERSION"*) ;;
-    *) warn "the archive name does not contain the installed version $INSTALLED_VERSION" ;;
+    *) warn "the archive name does not contain the installed Rust version $INSTALLED_VERSION" ;;
 esac
 
 # rust-src has no target in its file name; it works on all Linux architectures.

@@ -86,8 +86,9 @@ $env:NPM_SCOPE = 'ihason'
 
 npm 包版本来源：
 
-- `VERSION` 文件，例如 `1.100.0`。
-- 可选修订号，例如 `r3`。
+- `versions.env` 的 `RELEASE_VERSION`，例如 `1.100.0`。
+- 修订发布时，`RELEASE_VERSION` 为 `1.100.0-r3`。
+- `RUST_VERSION` 是工具链版本。npm 包版本不直接使用它。
 
 对应 npm 版本：
 
@@ -98,6 +99,11 @@ npm 包版本来源：
 
 npm 版本不能覆盖。
 已发布版本有问题时，发布新的修订号。
+
+`1.100.0-r3` 是 prerelease 版本。
+`npm install pkg@^1.100.0` 不匹配该版本。
+需要修订版时，使用 `@latest` 或精确版本，例如 `@1.100.0-r3`。
+修订版发布后，`latest` 指向该修订版。
 
 ## 5. 准备三个平台资产
 
@@ -123,12 +129,13 @@ dist/SHA256SUMS.linux-arm64
 本地构建：
 
 ```bash
+# 先设置 versions.env 的 RELEASE_VERSION
 # Windows 包在 Windows 上构建
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -Revision r3
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 
 # Linux 包
-bash scripts/build-linux.sh --revision r3 --arch x64
-bash scripts/build-linux.sh --revision r3 --arch arm64
+bash scripts/build-linux.sh --arch x64
+bash scripts/build-linux.sh --arch arm64
 ```
 
 `build-linux.sh` 会自动调用 `prepare-linux.sh` 下载组件。
@@ -147,32 +154,35 @@ sha256sum -c SHA256SUMS.linux-arm64 --ignore-missing
 构建全部平台：
 
 ```bash
-NPM_SCOPE=ihason node scripts/npm/build.mjs r3
-```
-
-`r3` 是可选修订号。
-正常发布省略：
-
-```bash
 NPM_SCOPE=ihason node scripts/npm/build.mjs
 ```
+
+版本从 `versions.env` 读取。
+修订发布先修改 `versions.env`：
+
+```dotenv
+RUST_VERSION=1.100.0
+RELEASE_VERSION=1.100.0-r3
+```
+
+不要传入修订号参数。
 
 只构建一个平台（用于调试）：
 
 ```bash
-NPM_SCOPE=ihason node scripts/npm/build.mjs r3 --platform linux-arm64
+NPM_SCOPE=ihason node scripts/npm/build.mjs --platform linux-arm64
 ```
 
 指定资产目录：
 
 ```bash
-NPM_SCOPE=ihason node scripts/npm/build.mjs r3 --dist-dir dist
+NPM_SCOPE=ihason node scripts/npm/build.mjs --dist-dir dist
 ```
 
 指定分片大小：
 
 ```bash
-NPM_SCOPE=ihason NPM_CHUNK_MB=50 node scripts/npm/build.mjs r3
+NPM_SCOPE=ihason NPM_CHUNK_MB=50 node scripts/npm/build.mjs
 ```
 
 输出目录：
@@ -193,7 +203,7 @@ build/npm/
 
 构建脚本执行以下动作：
 
-1. 读取 `VERSION` 和修订号。
+1. 读取 `versions.env` 的 `RUST_VERSION` 和 `RELEASE_VERSION`。
 2. 检查三个资产存在。
 3. 读取对应的校验和文件。
 4. 按 100 MiB 切分资产。
@@ -228,7 +238,7 @@ cat build/npm/linux-arm64/platform/package.json
 
 - `platform` 正确。
 - `type` 为 `tar.gz` 或 `zip`。
-- `bundleVersion` 和 `bundleRevision` 正确。
+- `bundleVersion`、`releaseVersion` 和 `bundleRevision` 正确。
 - `sha256` 与 Release 资产一致。
 - `dependencies` 列出的分片包存在。
 
@@ -289,6 +299,7 @@ node scripts/npm/publish.mjs
 
 已经发布的版本会跳过。
 使用修订号发布新版本。
+修订版本发布后，`publish.mjs` 自动追加 `r<N>` dist-tag。
 
 可选 provenance：
 
@@ -325,7 +336,7 @@ provenance 自动生成。
 6. 填写工作流文件名：`release.yml`。
 7. 填写 Environment name：`npm`。
 8. 在 Allowed actions 中选择 `npm publish`。
-   建议同时允许 `npm dist-tag`。
+   修订发布还要允许 `npm dist-tag`。`publish.mjs` 会自动追加 `r<N>` 标签。
    默认只允许 `npm stage publish`。
 9. 保存。
 
@@ -382,11 +393,12 @@ node scripts/npm/publish.mjs
 
 - 跳过构建和 GitHub Release 发布。
 - 使用默认分支的最新 npm 脚本。
-- 读取标签中的 `VERSION`。
+- 读取标签中的 `versions.env`。旧标签使用 `VERSION`。
 - 下载该 Release 的资产。
 - 使用 Trusted Publishing 发布 npm 包。
 
 其他输入在 `npm_only` 模式下忽略。
+`dry_run=true` 不能与 `npm_only=true` 同时使用。
 
 `publish-npm` 作业在 GitHub Release 发布后运行。
 草稿 Release 不运行。
@@ -479,13 +491,13 @@ bash rust-portable/linux/install.sh
 
 同一 Rust 版本重新打包时：
 
-1. 不修改 `VERSION`。
-2. 使用新的修订号，例如 `r4`。
+1. 不修改 `RUST_VERSION`。
+2. 修改 `RELEASE_VERSION`，例如 `1.100.0-r4`。
 3. 构建三个平台资产。
 4. 生成 npm 包：
 
    ```bash
-   NPM_SCOPE=ihason node scripts/npm/build.mjs r4
+   NPM_SCOPE=ihason node scripts/npm/build.mjs
    ```
 
 5. 发布：
@@ -543,7 +555,7 @@ bash rust-portable/linux/install.sh
 处理：
 
 ```bash
-NPM_SCOPE=ihason node scripts/npm/build.mjs r3
+NPM_SCOPE=ihason node scripts/npm/build.mjs
 ```
 
 不要用 `--allow-partial` 正式发布。
@@ -600,8 +612,9 @@ npm 版本不能覆盖。
 
 发布前：
 
-- [ ] `VERSION` 正确。
-- [ ] 修订号正确。
+- [ ] `versions.env` 的 `RUST_VERSION` 正确。
+- [ ] `versions.env` 的 `RELEASE_VERSION` 正确。
+- [ ] `node scripts/version.mjs check` 通过。
 - [ ] 三个平台资产在 `dist/`。
 - [ ] 三个校验和文件在 `dist/`。
 - [ ] `NPM_SCOPE` 正确。
@@ -636,12 +649,23 @@ node scripts/npm/publish.mjs
 
 ### 14.2 修订发布
 
+先修改 `versions.env`：
+
+```dotenv
+RUST_VERSION=1.100.0
+RELEASE_VERSION=1.100.0-r4
+```
+
+然后运行：
+
 ```bash
 export NPM_SCOPE=ihason
-node scripts/npm/build.mjs r4
+node scripts/npm/build.mjs
 node scripts/npm/publish.mjs --dry-run
 node scripts/npm/publish.mjs
 ```
+
+`publish.mjs` 自动追加 `r4` dist-tag。
 
 ### 14.3 发布后验证
 

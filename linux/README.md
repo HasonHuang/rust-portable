@@ -159,7 +159,7 @@ sudo linux/install.sh --prefix /data/rust
 2. 校验组件包的 SHA256。
 3. 把组件安装到前缀。
 4. 安装脚本和 `shared/` 到前缀。
-5. 校验 `rustc --version` 等于包内 `VERSION`。
+5. 校验 `rustc --version` 等于包内 `RUST_VERSION`。
 6. 按选择配置 PATH。
 7. 按选择运行 `doctor.sh`。
 
@@ -332,6 +332,8 @@ export CARGO_NET_OFFLINE=true
 │  │  ├─ LICENSE
 │  │  ├─ CHANGELOG.md
 │  │  ├─ VERSION
+│  │  ├─ RUST_VERSION
+│  │  ├─ RELEASE_VERSION
 │  │  ├─ BUILD-INFO.txt
 │  │  └─ shared/
 │  └─ doc/                  # Rust 组件自带文档和许可证

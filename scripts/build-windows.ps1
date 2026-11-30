@@ -1,7 +1,5 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '',
-    [string]$Revision = '',
     [string]$OutputDir = '',
     [switch]$SkipDoctor,
     [switch]$KeepStaging
@@ -76,26 +74,69 @@ function Get-ToolVersion {
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$versionFile = Join-Path $repoRoot 'VERSION'
 
-if ([string]::IsNullOrWhiteSpace($Version)) {
-    $Version = (Get-Content -LiteralPath $versionFile -Raw).Trim()
-}
-if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Invalid version '$Version'. Use MAJOR.MINOR.PATCH."
+function Read-VersionFile {
+    param([string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Missing version file: $Path"
+    }
+
+    $known = @('RUST_VERSION', 'RELEASE_VERSION')
+    $values = @{}
+    foreach ($line in Get-Content -LiteralPath $Path) {
+        $text = ([string]$line).Trim()
+        if ([string]::IsNullOrEmpty($text) -or $text.StartsWith('#')) {
+            continue
+        }
+        $separator = $text.IndexOf('=')
+        if ($separator -le 0) {
+            throw "Invalid line in ${Path}: $line"
+        }
+        $key = $text.Substring(0, $separator).Trim()
+        $value = $text.Substring($separator + 1).Trim()
+        if ($known -notcontains $key) {
+            throw "Unknown key '$key' in $Path. Use RUST_VERSION or RELEASE_VERSION."
+        }
+        if ($values.ContainsKey($key)) {
+            throw "Duplicate key '$key' in $Path"
+        }
+        $values[$key] = $value
+    }
+
+    foreach ($key in $known) {
+        if (-not $values.ContainsKey($key)) {
+            throw "Missing $key in $Path"
+        }
+    }
+    return $values
 }
 
-if ([string]::IsNullOrWhiteSpace($Revision)) {
-    $Revision = ''
-} elseif ($Revision -notmatch '^r[0-9]+$') {
-    throw "Invalid revision '$Revision'. Use r<N>, for example r2."
+$versions = Read-VersionFile -Path (Join-Path $repoRoot 'versions.env')
+$rustVersion = [string]$versions['RUST_VERSION']
+$releaseVersion = [string]$versions['RELEASE_VERSION']
+
+if ($rustVersion -notmatch '^\d+\.\d+\.\d+$') {
+    throw "Invalid RUST_VERSION '$rustVersion'. Use MAJOR.MINOR.PATCH."
+}
+if ($releaseVersion -match '^(\d+\.\d+\.\d+)(-r[0-9]+)?$') {
+    $releaseCore = $Matches[1]
+} else {
+    throw "Invalid RELEASE_VERSION '$releaseVersion'. Use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rN."
+}
+if ($releaseCore -ne $rustVersion) {
+    throw "RELEASE_VERSION '$releaseVersion' must start with RUST_VERSION '$rustVersion'."
 }
 
-$assetVersion = $Version
+$revision = ''
+if ($releaseVersion -match '-r([0-9]+)$') {
+    $revision = "r$($Matches[1])"
+}
+
+$assetVersion = $releaseVersion
 $bundleRevision = 'none'
-if ($Revision) {
-    $assetVersion = "$Version-$Revision"
-    $bundleRevision = $Revision
+if ($revision) {
+    $bundleRevision = $revision
 }
 
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
@@ -143,7 +184,7 @@ if ($toolchainRustc.Count -eq 0) {
     throw "No Rust toolchain found under $toolchainRoot. Run scripts\prepare-windows.ps1 first."
 }
 
-Write-Step "Preparing staging directory for v$Version"
+Write-Step "Preparing staging directory for v$releaseVersion"
 if (Test-Path -LiteralPath $stageRoot) {
     Remove-Item -LiteralPath $stageRoot -Recurse -Force
 }
@@ -181,10 +222,15 @@ foreach ($name in @('README.md', 'LICENSE', 'CHANGELOG.md')) {
     }
 }
 
-# The release version always equals the Rust version, so write VERSION from the
-# version being built instead of copying a possibly stale file from the repo.
+# Write the release metadata from versions.env. VERSION stays for compatibility
+# with older installers; RUST_VERSION and RELEASE_VERSION are the current names.
+$utf8 = New-Object System.Text.UTF8Encoding($false)
 $stagedVersionPath = Join-Path $packageRoot 'VERSION'
-[System.IO.File]::WriteAllText($stagedVersionPath, "$Version`n", (New-Object System.Text.UTF8Encoding($false)))
+[System.IO.File]::WriteAllText($stagedVersionPath, "$rustVersion`n", $utf8)
+$stagedRustVersionPath = Join-Path $packageRoot 'RUST_VERSION'
+[System.IO.File]::WriteAllText($stagedRustVersionPath, "$rustVersion`n", $utf8)
+$stagedReleaseVersionPath = Join-Path $packageRoot 'RELEASE_VERSION'
+[System.IO.File]::WriteAllText($stagedReleaseVersionPath, "$releaseVersion`n", $utf8)
 
 $cargoHome = Join-Path $packageRoot 'windows\cargo'
 $rustupHome = Join-Path $packageRoot 'windows\rustup'
@@ -209,8 +255,8 @@ if ($rustcVersion -notmatch '^rustc (\d+\.\d+\.\d+)') {
     throw "Cannot determine the Rust version from '$rustcVersion'. Run scripts\prepare-windows.ps1 first."
 }
 $rustcSemver = $Matches[1]
-if ($rustcSemver -ne $Version) {
-    throw "The toolchain reports Rust $rustcSemver, but the release version is $Version. The release version must equal the Rust version."
+if ($rustcSemver -ne $rustVersion) {
+    throw "The toolchain reports Rust $rustcSemver, but RUST_VERSION is $rustVersion."
 }
 
 $gitCommit = 'unknown'
@@ -228,7 +274,8 @@ $builtAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
 $buildInfo = @"
 rust-portable $assetVersion
 Platform: $platform
-Rust version: $Version
+Rust version: $rustVersion
+Release version: $releaseVersion
 Bundle revision: $bundleRevision
 Built (UTC): $builtAt
 Git commit: $gitCommit
@@ -311,9 +358,10 @@ if (-not $KeepStaging) {
 
 Write-Host ''
 Write-Host '[build] Windows package created.'
-Write-Host "  Version : $Version"
-if ($Revision) {
-    Write-Host "  Revision: $Revision"
+Write-Host "  Release : $releaseVersion"
+Write-Host "  Rust    : $rustVersion"
+if ($revision) {
+    Write-Host "  Revision: $revision"
 }
 Write-Host "  Asset   : $zipPath"
 Write-Host "  Size    : $sizeMiB MiB"

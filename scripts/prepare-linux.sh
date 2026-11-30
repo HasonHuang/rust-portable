@@ -3,7 +3,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
-VERSION=""
+RUST_VERSION=""
 DIST_SERVER="https://static.rust-lang.org"
 OUTPUT_DIR=""
 ARCH=""
@@ -39,28 +39,18 @@ Usage: scripts/prepare-linux.sh [options]
 Download and verify the official Rust components for Linux.
 
 Options:
-  --version VERSION    Rust version. Default: read the VERSION file.
   --arch ARCH          Target architecture: x64 or arm64.
                        Default: the architecture of this machine.
   --dist-server URL    Rust distribution server.
                        Default: https://static.rust-lang.org
   --output-dir DIR     Download directory.
-                       Default: build/linux-packages/<version>/<arch>
+                       Default: build/linux-packages/<RUST_VERSION>/<arch>
   -h, --help           Show this help.
 EOF
 }
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --version)
-            [ $# -ge 2 ] || die "--version needs a value"
-            VERSION="$2"
-            shift 2
-            ;;
-        --version=*)
-            VERSION="${1#*=}"
-            shift
-            ;;
         --dist-server)
             [ $# -ge 2 ] || die "--dist-server needs a value"
             DIST_SERVER="$2"
@@ -98,10 +88,29 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ -z "$VERSION" ]; then
-    VERSION="$(tr -d '[:space:]' < "$REPO_ROOT/VERSION")"
-fi
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid Rust version: $VERSION"
+read_version() {
+    local key="$1"
+    local file="$REPO_ROOT/versions.env"
+    [ -f "$file" ] || die "missing version file: $file"
+    awk -F= -v key="$key" '
+        /^[[:space:]]*#/ { next }
+        /^[[:space:]]*$/ { next }
+        {
+            name = $1
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+            if (name == key) {
+                sub(/^[^=]*=/, "")
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+                print
+                exit
+            }
+        }
+    ' "$file"
+}
+
+RUST_VERSION="$(read_version RUST_VERSION | tr -d '\r')"
+[ -n "$RUST_VERSION" ] || die "missing RUST_VERSION in versions.env"
+[[ "$RUST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid RUST_VERSION: $RUST_VERSION"
 
 if [ -z "$ARCH" ]; then
     case "$(uname -m)" in
@@ -125,7 +134,7 @@ case "$ARCH" in
 esac
 
 if [ -z "$OUTPUT_DIR" ]; then
-    OUTPUT_DIR="$REPO_ROOT/build/linux-packages/$VERSION/$ARCH"
+    OUTPUT_DIR="$REPO_ROOT/build/linux-packages/$RUST_VERSION/$ARCH"
 fi
 mkdir -p "$OUTPUT_DIR"
 
@@ -155,12 +164,12 @@ download() {
         -o "$destination" "$url"
 }
 
-MANIFEST_NAME="channel-rust-$VERSION.toml"
+MANIFEST_NAME="channel-rust-$RUST_VERSION.toml"
 MANIFEST_URL="$DIST_SERVER/dist/$MANIFEST_NAME"
 MANIFEST_PATH="$OUTPUT_DIR/$MANIFEST_NAME"
 MANIFEST_SUM_PATH="$MANIFEST_PATH.sha256"
 
-log "Fetching the Rust $VERSION manifest"
+log "Fetching the Rust $RUST_VERSION manifest"
 download "$MANIFEST_URL.sha256" "$MANIFEST_SUM_PATH.part"
 EXPECTED_MANIFEST_SHA="$(awk 'NR == 1 { print $1 }' "$MANIFEST_SUM_PATH.part")"
 [ "${#EXPECTED_MANIFEST_SHA}" -eq 64 ] || die "cannot read the manifest checksum"
@@ -247,7 +256,7 @@ done < "$COMPONENTS_FILE"
 LC_ALL=C sort -k 2 "$SUMS_TMP" > "$OUTPUT_DIR/SHA256SUMS"
 rm -f "$SUMS_TMP" "$COMPONENTS_FILE"
 
-log "Rust $VERSION components are ready."
+log "Rust $RUST_VERSION components are ready."
 log "  Architecture: $ARCH"
 log "  Target: $TARGET_HOST"
 log "  Directory: $OUTPUT_DIR"

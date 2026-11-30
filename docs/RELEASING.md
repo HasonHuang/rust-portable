@@ -4,27 +4,47 @@
 
 ## 1. 版本号
 
-版本号保存在仓库根目录的 `VERSION` 文件。
-项目版本号与 Rust 版本号一致。
-例如 Rust 1.100.0 对应项目版本 `1.100.0`。
-格式为 `MAJOR.MINOR.PATCH`。
+版本号保存在仓库根目录的 `versions.env` 文件。
 
-`VERSION` 是唯一工具链版本来源：
+该文件只有两个值：
 
-- `scripts/prepare-windows.ps1` 默认按它安装同一版本的 Rust。
-- `scripts/build-windows.ps1` 会检查 `rustc --version` 必须等于它，否则构建失败。
-- `scripts/prepare-linux.sh` 默认下载同一版本的 Rust 官方组件。
-- `scripts/build-linux.sh` 会检查安装后的 `rustc --version` 必须等于它。
-- 工作流读取它，正常发布标签为 `v<VERSION>`。
+```dotenv
+RUST_VERSION=1.100.0
+RELEASE_VERSION=1.100.0
+```
+
+规则：
+
+- `RUST_VERSION` 是 Rust 工具链版本。格式为 `MAJOR.MINOR.PATCH`。
+- `RELEASE_VERSION` 是发布版本。格式为 `MAJOR.MINOR.PATCH` 或 `MAJOR.MINOR.PATCH-rN`。
+- `RELEASE_VERSION` 必须以 `RUST_VERSION` 开头。
+- 只有 Rust 升级时，修改 `RUST_VERSION`。
+- 每次发布，修改 `RELEASE_VERSION`。
+- 修订发布不修改 `RUST_VERSION`。
+- 文件中不要写 `v` 前缀。工作流自动给标签加 `v`。
+
+派生值：
+
+| 值 | 来源 | 示例 |
+| --- | --- | --- |
+| 标签 | `v` + `RELEASE_VERSION` | `v1.100.0-r2` |
+| 资产版本 | `RELEASE_VERSION` | `1.100.0-r2` |
+| npm 版本 | `RELEASE_VERSION` | `1.100.0-r2` |
+
+校验命令：
+
+```bash
+node scripts/version.mjs check
+```
 
 ### 1.1 打包修订号
 
-同一 Rust 版本需要重新打包时，不修改 `VERSION`。
-使用修订标签和修订号：
+同一 Rust 版本需要重新打包时，不修改 `RUST_VERSION`。
+只修改 `RELEASE_VERSION`：
 
-```text
-正常发布：v<VERSION>
-打包修订：v<VERSION>-r<N>，例如 v1.100.0-r2
+```dotenv
+RUST_VERSION=1.100.0
+RELEASE_VERSION=1.100.0-r2
 ```
 
 修订包的文件名包含修订号：
@@ -36,18 +56,17 @@ rust-portable-v1.100.0-r2-linux-arm64.tar.gz
 ```
 
 包内 `VERSION` 和 `BUILD-INFO.txt` 的 `Rust version` 仍是 `1.100.0`。
-`BUILD-INFO.txt` 增加 `Bundle revision: r2`。
-
-修订号只从标签或工作流输入读取，不写入 `VERSION`。
-标签格式为 `v<MAJOR.MINOR.PATCH>` 或 `v<MAJOR.MINOR.PATCH>-r<N>`。
+包内 `RELEASE_VERSION` 是 `1.100.0-r2`。
+`BUILD-INFO.txt` 同时记录 `Rust version`、`Release version` 和 `Bundle revision`。
 
 发布前同时更新：
 
-- `VERSION`
+- `versions.env`
 - `CHANGELOG.md`
 - `shared/VERSIONS.md`（工具链版本变化时）
 
 Git 标签使用 `v` 前缀，例如 `v1.100.0`。
+标签通常由工作流创建。手动打标签只在需要时使用。
 
 ## 2. 本机构建发布包
 
@@ -58,6 +77,10 @@ Git 标签使用 `v` 前缀，例如 `v1.100.0`。
 - 当前工作目录已包含完整的 `windows/` 工具链。
 - 已安装 7-Zip（脚本使用最高压缩级别 `-mx=9`），或系统自带 `tar.exe` 作为回退。
 - PowerShell 5.1 或更高版本。
+
+PowerShell 只用于构建 Windows 包。
+发布包中的 `configure-env.bat` 和 `remove-env.bat` 使用纯批处理。
+用户不需要 PowerShell。
 
 运行：
 
@@ -74,8 +97,17 @@ dist\SHA256SUMS
 
 打包修订版：
 
+先修改 `versions.env`：
+
+```dotenv
+RUST_VERSION=1.100.0
+RELEASE_VERSION=1.100.0-r2
+```
+
+然后运行同一个命令：
+
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -Revision r2
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 ```
 
 输出文件名：
@@ -86,18 +118,14 @@ dist\rust-portable-v1.100.0-r2-windows-x64.zip
 
 脚本会：
 
-1. 从 `VERSION` 读取版本。
+1. 从 `versions.env` 读取两个版本。
 2. 把 `windows/`、`shared/`、README、LICENSE 复制到临时目录。
-3. 写入 `VERSION` 和 `BUILD-INFO.txt`。
-4. 校验打包的 `rustc --version` 等于发布版本。
+3. 写入 `VERSION`、`RUST_VERSION`、`RELEASE_VERSION` 和 `BUILD-INFO.txt`。
+4. 校验打包的 `rustc --version` 等于 `RUST_VERSION`。
 5. 运行 `windows\doctor.bat --no-pause`。
 6. 生成 ZIP 和 SHA256。
 
-`-Version` 可以覆盖输出文件名中的版本，但工具链版本必须与之一致：
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -Version 1.100.0
-```
+不要传入版本参数。脚本只读取 `versions.env`。
 
 保留临时目录以便检查：
 
@@ -123,13 +151,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\prepare-windows.ps1
 
 脚本会下载固定版本的 `rustup-init.exe` 和 WinLibs MinGW-w64。
 两者都用 `shared/VERSIONS.md` 中的 SHA256 校验。
-然后安装 `VERSION` 指定的 Rust 版本和常用组件。
-
-也可以显式指定 Rust 版本：
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\prepare-windows.ps1 -RustVersion 1.100.0
-```
+然后安装 `versions.env` 的 `RUST_VERSION` 指定的 Rust 版本和常用组件。
 
 GitHub Actions 使用同一个脚本准备工具链。
 
@@ -146,17 +168,18 @@ GitHub Actions 使用同一个脚本准备工具链。
 下载并校验 Rust 官方组件（x64）：
 
 ```bash
-bash scripts/prepare-linux.sh --version 1.100.0 --arch x64
+bash scripts/prepare-linux.sh --arch x64
 ```
 
 下载 arm64 组件：
 
 ```bash
-bash scripts/prepare-linux.sh --version 1.100.0 --arch arm64
+bash scripts/prepare-linux.sh --arch arm64
 ```
 
 `--arch` 省略时使用本机架构。
-组件保存在 `build/linux-packages/<version>/<arch>/`。
+组件保存在 `build/linux-packages/<RUST_VERSION>/<arch>/`。
+脚本从 `versions.env` 读取 `RUST_VERSION`。不要传入版本参数。
 
 脚本执行以下动作：
 
@@ -170,7 +193,6 @@ bash scripts/prepare-linux.sh --version 1.100.0 --arch arm64
 
 ```bash
 bash scripts/prepare-linux.sh \
-  --version 1.100.0 \
   --arch x64 \
   --dist-server https://mirror.example.com/rustup
 ```
@@ -178,7 +200,7 @@ bash scripts/prepare-linux.sh \
 然后构建安装包：
 
 ```bash
-bash scripts/build-linux.sh --version 1.100.0 --arch x64
+bash scripts/build-linux.sh --arch x64
 ```
 
 输出：
@@ -191,7 +213,7 @@ dist/SHA256SUMS.linux-x64
 arm64：
 
 ```bash
-bash scripts/build-linux.sh --version 1.100.0 --arch arm64
+bash scripts/build-linux.sh --arch arm64
 ```
 
 输出：
@@ -203,8 +225,17 @@ dist/SHA256SUMS.linux-arm64
 
 打包修订版：
 
+先修改 `versions.env`：
+
+```dotenv
+RUST_VERSION=1.100.0
+RELEASE_VERSION=1.100.0-r2
+```
+
+然后运行同一个命令：
+
 ```bash
-bash scripts/build-linux.sh --version 1.100.0 --arch x64 --revision r2
+bash scripts/build-linux.sh --arch x64
 ```
 
 输出文件名：
@@ -215,23 +246,23 @@ dist/rust-portable-v1.100.0-r2-linux-x64.tar.gz
 
 脚本执行以下动作：
 
-1. 从 `VERSION` 读取版本。
+1. 从 `versions.env` 读取两个版本。
 2. 缺少组件时调用 `prepare-linux.sh`。
 3. 把 `linux/`、`shared/`、README、LICENSE 和组件包复制到临时目录。
-4. 写入 `VERSION` 和 `BUILD-INFO.txt`。
+4. 写入 `VERSION`、`RUST_VERSION`、`RELEASE_VERSION` 和 `BUILD-INFO.txt`。
 5. 主机可以运行目标架构时，在临时前缀中离线安装，运行 `doctor.sh` 和示例程序。
 6. 生成 tar.gz 和 SHA256。
 
 跳过自检（只用于调试脚本）：
 
 ```bash
-bash scripts/build-linux.sh --version 1.100.0 --arch x64 --skip-doctor
+bash scripts/build-linux.sh --arch x64 --skip-doctor
 ```
 
 保留临时目录：
 
 ```bash
-bash scripts/build-linux.sh --version 1.100.0 --arch x64 --keep-staging
+bash scripts/build-linux.sh --arch x64 --keep-staging
 ```
 
 离线容器测试：
@@ -340,23 +371,31 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 修订版把示例中的 `v1.100.0` 替换为 `v1.100.0-r2`。
 
-## 4. 提交并打标签
+## 4. 提交并运行工作流
 
-推荐提交后直接在 Actions 中运行 `Release` 工作流（见第 7 节），由工作流创建标签和 Release。
+推荐流程：
 
-如果手动操作，标签必须与 `VERSION` 一致，否则工作流会拒绝构建：
+1. 修改 `versions.env`。
+2. 修改 `CHANGELOG.md`。
+3. 新增 `docs/release-notes/v<RELEASE_VERSION>.md`。
+4. 提交并推送 `main`。
+5. 运行 `Release` 工作流（见第 7 节）。
+
+工作流创建标签和 Release。维护者不要手动创建标签。
 
 ```bash
 git status
-git add .
+git add versions.env CHANGELOG.md docs/release-notes
 git commit -m "Release v1.100.0"
-git tag -a v1.100.0 -m "rust-portable v1.100.0"
 git push origin main
-git push origin v1.100.0
 ```
 
 确认 `git status` 中没有工具链目录。
 `git count-objects -vH` 显示的仓库体积应只有几 MB。
+
+如果手动打标签，标签必须等于 `v<RELEASE_VERSION>`。
+标签指向的提交必须包含相同的 `versions.env`。
+不匹配时，工作流会拒绝运行。
 
 ## 5. 手动创建 GitHub Release（备用）
 
@@ -396,7 +435,15 @@ gh release edit v1.100.0 --draft=false
 ### 5.1 同一 Rust 版本重新打包
 
 推荐创建修订 Release。
-不修改 `VERSION`，使用 `v<VERSION>-r<N>` 标签：
+不修改 `RUST_VERSION`。
+把 `RELEASE_VERSION` 设置为新的修订版本：
+
+```dotenv
+RUST_VERSION=1.100.0
+RELEASE_VERSION=1.100.0-r2
+```
+
+本地发布时，标签必须等于 `v<RELEASE_VERSION>`：
 
 ```bash
 gh release create v1.100.0-r2 \
@@ -486,64 +533,57 @@ gh release upload v1.100.0 \
 ## 7. 自动化发布
 
 仓库包含 `.github/workflows/release.yml`。
-发布版本号取自 `VERSION`，也就是 Rust 版本号。
-正常标签为 `v<VERSION>`。
-打包修订标签为 `v<VERSION>-r<N>`。
+版本来自当前提交的 `versions.env`。
+工作流不解析修订号。它直接读取两个版本。
 
-工作流支持两种触发方式：
+推荐流程：
 
-**推送标签**
+1. 修改 `versions.env`。
+2. 提交并推送 `main`。
+3. Actions → `Release` → `Run workflow`。
+4. 不填写版本输入。
+5. 等待构建和自检通过。
+6. 工作流创建标签 `v<RELEASE_VERSION>` 和 Release。
+
+工作流输入：
+
+- `draft`：创建草稿 Release。
+- `dry_run`：只构建并上传 Actions artifact。
+- `npm_only`：只发布已有 Release 的 npm 包。
+- `npm_tag`：`npm_only` 使用的已有标签。
+
+工作流不接收 Rust 版本或发布版本输入。
+
+首次验证时，先运行 dry run：
 
 ```bash
-git tag -a v1.100.0 -m "rust-portable v1.100.0"
-git push origin v1.100.0
+gh workflow run Release --ref main -f dry_run=true
 ```
 
-同一 Rust 版本重新打包：
+dry run 会完整执行构建和自检，但不改动标签和 Release。
+产物在对应 run 的 Artifacts 中下载，保留 7 天。
+
+工作流执行：
+
+1. `resolve`：读取 `versions.env`，校验版本，生成 `tag`、`asset_version` 和 `npm_version`。dry run 时跳过标签检查。
+2. `preflight`：校验 Rust 版本存在。失败时不启动长时间构建。
+3. `build-windows`：运行 `prepare-windows.ps1` 和 `build-windows.ps1`。脚本读取同一个 `versions.env`。
+4. `build-linux`：矩阵构建 x64 和 arm64。
+   - x64 在 `ubuntu-latest` 上运行，测试镜像为 `oraclelinux:8`。
+   - arm64 在 `ubuntu-24.04-arm` 上运行，测试镜像为 `debian:12`。
+5. 每个架构运行 `prepare-linux.sh`、`build-linux.sh --arch <ARCH>` 和 `test-linux-docker.sh`。
+6. `publish`：下载全部 artifact，合并 `SHA256SUMS`，创建标签和 Release，上传资产。dry run 时跳过。
+7. `publish-npm`：读取标签中的 `versions.env`，构建并发布 npm 包。修订版本自动追加 `r<N>` dist-tag。
+
+推送标签仍然支持：
 
 ```bash
 git tag -a v1.100.0-r2 -m "rust-portable v1.100.0-r2"
 git push origin v1.100.0-r2
 ```
 
-标签必须是 `v<VERSION>` 或 `v<VERSION>-r<N>`，否则工作流在第一步失败。
-
-**手动运行**
-
-Actions → `Release` → `Run workflow`。
-版本仍然从 `VERSION` 读取。
-可选 `revision` 输入，例如 `r2`；留空表示正常发布。
-可选 `draft` 输入，先建草稿 Release 而不直接公开。
-可选 `dry_run` 输入，只构建并上传 Actions artifact，不创建标签或 Release。
-如果该标签的 Release 已公开发布，工作流会拒绝重复构建。
-同一 Rust 版本重新打包时，使用新的修订号。
-
-首次切换或验证工作流时，先运行一次 dry run：
-
-```bash
-gh workflow run Release --ref main -f dry_run=true
-```
-
-修订版 dry run：
-
-```bash
-gh workflow run Release --ref main -f revision=r2 -f dry_run=true
-```
-
-dry run 会完整执行 Windows 和 Linux 两个架构的工具链准备、打包、自检和 Linux 离线容器测试，但不会改动标签和 Release。
-例如 `v1.100.0` 已手动发布时，dry run 不会产生版本冲突。
-产物在对应 run 的 Artifacts 中下载，保留 7 天。
-
-工作流执行：
-
-1. `resolve`：读取 `VERSION`，解析标签或 `revision` 输入，生成 `tag` 和 `asset_version`；dry run 时跳过 Release 检查。
-2. `build-windows`：在 `windows-latest` 上运行 `prepare-windows.ps1 -RustVersion <VERSION>`，安装同一版本的 Rust。
-3. 运行 `build-windows.ps1 -Version <VERSION> -Revision <REVISION>`，校验 `rustc --version` 等于 Rust 版本，然后打包、自检、生成 SHA256。
-4. `build-linux`：矩阵构建 x64 和 arm64。
-   - x64 在 `ubuntu-latest` 上运行，测试镜像为 `oraclelinux:8`。
-   - arm64 在 `ubuntu-24.04-arm` 上运行，测试镜像为 `debian:12`。
-5. 每个架构运行 `prepare-linux.sh`、`build-linux.sh --arch <ARCH>` 和 `test-linux-docker.sh`。
-6. `publish`：下载全部 artifact，合并 `SHA256SUMS`，创建或复用 Release，上传 ZIP、两个 tar.gz 和校验和，最后发布；dry run 时跳过。
+标签必须等于 `v<RELEASE_VERSION>`，否则工作流在第一步失败。
+不要同时使用标签推送和手动运行。
 
 正常发布的资产名：
 
@@ -573,14 +613,14 @@ rust-portable-v1.100.0-r2-linux-arm64.tar.gz
 ## 8. 平台资产命名
 
 ```text
-rust-portable-v<version>[-r<N>]-windows-x64.zip
-rust-portable-v<version>[-r<N>]-linux-x64.tar.gz
-rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz
+rust-portable-v<RELEASE_VERSION>-windows-x64.zip
+rust-portable-v<RELEASE_VERSION>-linux-x64.tar.gz
+rust-portable-v<RELEASE_VERSION>-linux-arm64.tar.gz
 ```
 
 全部资产上传到同一个 Release。
 每个 Release 附带一个 `SHA256SUMS`。
-修订版使用独立 Release 标签 `v<version>-r<N>`。
+修订版使用独立 Release 标签 `v<RELEASE_VERSION>`。
 `SHA256SUMS` 包含 Windows、Linux x64 和 Linux arm64 三行。
 
 本地构建时：
@@ -626,8 +666,8 @@ npx @ihason/rust-portable setup
 - `scripts/npm/extract.js`：拼接分片、校验和解压。
 - `scripts/npm/install.js`：`npm install` 的 postinstall。
 
-正常发布时，npm 包版本等于 `VERSION`。
-修订发布时，npm 包版本为 `<VERSION>-r<N>`，例如 `1.100.0-r4`。
+npm 包版本等于 `versions.env` 的 `RELEASE_VERSION`。
+修订发布时，`RELEASE_VERSION` 为 `<RUST_VERSION>-r<N>`，例如 `1.100.0-r4`。
 同一 Rust 版本重新发布时使用新的修订号。
 npm 版本不可覆盖。已发布版本有问题时，发布新的修订号。
 
@@ -635,9 +675,9 @@ npm 包使用三个平台资产。
 发布前必须准备：
 
 ```text
-dist/rust-portable-v<version>[-r<N>]-windows-x64.zip
-dist/rust-portable-v<version>[-r<N>]-linux-x64.tar.gz
-dist/rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz
+dist/rust-portable-v<RELEASE_VERSION>-windows-x64.zip
+dist/rust-portable-v<RELEASE_VERSION>-linux-x64.tar.gz
+dist/rust-portable-v<RELEASE_VERSION>-linux-arm64.tar.gz
 dist/SHA256SUMS
 dist/SHA256SUMS.linux-x64
 dist/SHA256SUMS.linux-arm64

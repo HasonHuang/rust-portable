@@ -8,18 +8,19 @@
 // archive. The entry package contains the `rust-portable` CLI.
 //
 // Usage:
-//   node scripts/npm/build.mjs                  # version from VERSION
-//   node scripts/npm/build.mjs r3               # revision package, e.g. 1.100.0-r3
+//   node scripts/npm/build.mjs
 //   node scripts/npm/build.mjs --platform linux-arm64
 //   NPM_SCOPE=ihason node scripts/npm/build.mjs
 //   NPM_SCOPE=ihason NPM_CHUNK_MB=50 node scripts/npm/build.mjs
 //
+// The version comes from versions.env in the repository root.
 // Output: build/npm/
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { readVersions } from '../version.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BUFFER_SIZE = 1024 * 1024;
@@ -93,23 +94,15 @@ function sha256File(file) {
 
 function parseArgs() {
   const result = {
-    revision: '',
     platforms: [],
     distDir: path.join(REPO, 'dist'),
     outputDir: path.join(REPO, 'build', 'npm'),
     chunkMiB: Number(process.env.NPM_CHUNK_MB ?? '100')
   };
-  const positional = [];
 
   for (let index = 2; index < process.argv.length; index += 1) {
     const arg = process.argv[index];
-    if (arg === '--revision') {
-      if (index + 1 >= process.argv.length) fail('--revision needs a value');
-      result.revision = process.argv[index + 1];
-      index += 1;
-    } else if (arg.startsWith('--revision=')) {
-      result.revision = arg.slice('--revision='.length);
-    } else if (arg === '--platform') {
+    if (arg === '--platform') {
       if (index + 1 >= process.argv.length) fail('--platform needs a value');
       result.platforms.push(process.argv[index + 1]);
       index += 1;
@@ -134,10 +127,9 @@ function parseArgs() {
     } else if (arg.startsWith('--chunk-mb=')) {
       result.chunkMiB = Number(arg.slice('--chunk-mb='.length));
     } else if (arg === '-h' || arg === '--help') {
-      console.log(`Usage: node scripts/npm/build.mjs [options] [revision]
+      console.log(`Usage: node scripts/npm/build.mjs [options]
 
 Options:
-  --revision REV       Optional revision, for example r3.
   --platform KEY       Build one platform: win32-x64, linux-x64, linux-arm64.
                        Repeat to build more than one. Default: all platforms.
   --dist-dir DIR       Release asset directory. Default: dist
@@ -145,10 +137,12 @@ Options:
   --chunk-mb N         Chunk size in MiB. Default: 100 (or NPM_CHUNK_MB).
   -h, --help           Show this help.
 
+The version comes from versions.env in the repository root.
+
 Required release assets in the asset directory:
-  rust-portable-v<version>[-r<N>]-windows-x64.zip
-  rust-portable-v<version>[-r<N>]-linux-x64.tar.gz
-  rust-portable-v<version>[-r<N>]-linux-arm64.tar.gz
+  rust-portable-v<RELEASE_VERSION>-windows-x64.zip
+  rust-portable-v<RELEASE_VERSION>-linux-x64.tar.gz
+  rust-portable-v<RELEASE_VERSION>-linux-arm64.tar.gz
 
 Checksums:
   SHA256SUMS (Windows, or the merged release file)
@@ -158,21 +152,8 @@ Checksums:
     } else if (arg.startsWith('-')) {
       fail(`unknown option: ${arg}`);
     } else {
-      positional.push(arg);
+      fail(`unexpected argument: ${arg}`);
     }
-  }
-
-  if (positional.length > 1) {
-    fail(`unexpected arguments: ${positional.join(' ')}`);
-  }
-  if (positional.length === 1) {
-    if (result.revision) fail('use one revision value, not both positional and --revision');
-    result.revision = positional[0];
-  }
-
-  result.revision = result.revision.trim();
-  if (result.revision && !/^r[0-9]+$/.test(result.revision)) {
-    fail(`invalid revision '${result.revision}'. Use r<N>, for example r3.`);
   }
 
   if (!Number.isInteger(result.chunkMiB) || result.chunkMiB < 1 || result.chunkMiB > 200) {
@@ -197,13 +178,18 @@ Checksums:
 const options = parseArgs();
 const CHUNK_SIZE = options.chunkMiB * 1024 * 1024;
 
-const version = fs.readFileSync(path.join(REPO, 'VERSION'), 'utf8').trim();
-if (!/^\d+\.\d+\.\d+$/.test(version)) {
-  fail(`invalid VERSION '${version}'. Use MAJOR.MINOR.PATCH.`);
+let versions;
+try {
+  versions = readVersions(path.join(REPO, 'versions.env'));
+} catch (error) {
+  fail(error.message);
 }
 
-const pkgVersion = options.revision ? `${version}-${options.revision}` : version;
-const assetVersion = pkgVersion;
+const rustVersion = versions.rustVersion;
+const releaseVersion = versions.releaseVersion;
+const pkgVersion = versions.npmVersion;
+const assetVersion = versions.assetVersion;
+const revision = versions.revision;
 
 const scope = (process.env.NPM_SCOPE ?? '').trim().toLowerCase()
   .replace(/^@/, '')
@@ -268,7 +254,9 @@ function writePlatformReadme(directory, platform) {
 3. Run \`<prefix>/share/rust-portable/doctor.sh\`.`;
   fs.writeFileSync(path.join(directory, 'README.md'), `# ${platformName(platform.key)}
 
-Portable Rust ${version} toolchain for ${platform.label}.
+Portable Rust ${rustVersion} toolchain for ${platform.label}.
+
+Release ${releaseVersion}.
 
 Install the entry package and run the setup command:
 
@@ -302,7 +290,9 @@ function writeMetaReadme(directory) {
   const platformLines = PLATFORMS.map((platform) => `- ${platform.label}: \`${platformName(platform.key)}\``).join('\n');
   fs.writeFileSync(path.join(directory, 'README.md'), `# ${metaName}
 
-Portable Rust ${version} toolchain.
+Portable Rust ${rustVersion} toolchain.
+
+Release ${releaseVersion}.
 
 Supported platforms:
 
@@ -420,7 +410,7 @@ function buildPlatform(platform) {
   writeJson(path.join(platformDir, 'package.json'), {
     name: platformName(platform.key),
     version: pkgVersion,
-    description: `Portable Rust ${version} toolchain for ${platform.label}`,
+    description: `Portable Rust ${rustVersion} toolchain for ${platform.label}`,
     keywords: KEYWORDS,
     homepage: HOMEPAGE,
     bugs: BUGS,
@@ -440,8 +430,9 @@ function buildPlatform(platform) {
     platform: platform.key,
     asset: assetName,
     type: platform.type,
-    bundleVersion: version,
-    bundleRevision: options.revision,
+    bundleVersion: rustVersion,
+    bundleRevision: revision,
+    releaseVersion,
     size,
     sha256: actual,
     parts
@@ -474,7 +465,7 @@ fs.mkdirSync(metaDir, { recursive: true });
 writeJson(path.join(metaDir, 'package.json'), {
   name: metaName,
   version: pkgVersion,
-  description: `Portable Rust ${version} toolchain`,
+  description: `Portable Rust ${rustVersion} toolchain`,
   keywords: KEYWORDS,
   homepage: HOMEPAGE,
   bugs: BUGS,

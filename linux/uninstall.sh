@@ -46,7 +46,8 @@ case "$PREFIX" in
     /*) ;;
     *) die "the prefix is not absolute: $PREFIX" ;;
 esac
-[ -f "$HELPERS_DIR/VERSION" ] || die "this is not a rust-portable installation: $HELPERS_DIR"
+[ -f "$HELPERS_DIR/VERSION" ] || [ -f "$HELPERS_DIR/RUST_VERSION" ] \
+    || die "this is not a rust-portable installation: $HELPERS_DIR"
 [ -x "$PREFIX/bin/rustc" ] || die "missing rustc under $PREFIX"
 
 if [ "$ASSUME_YES" -ne 1 ]; then

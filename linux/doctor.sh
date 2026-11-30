@@ -7,6 +7,8 @@ PREFIX="$(dirname -- "$(dirname -- "$SCRIPT_DIR")")"
 HELPERS_DIR="$PREFIX/share/rust-portable"
 SHARED_DIR="$HELPERS_DIR/shared"
 VERSION_FILE="$HELPERS_DIR/VERSION"
+RUST_VERSION_FILE="$HELPERS_DIR/RUST_VERSION"
+RELEASE_VERSION_FILE="$HELPERS_DIR/RELEASE_VERSION"
 
 FAIL=0
 
@@ -31,9 +33,18 @@ if [ ! -x "$PREFIX/bin/rustc" ]; then
     exit 1
 fi
 
-if [ ! -f "$VERSION_FILE" ]; then
-    printf '[rust-portable] ERROR: missing version file: %s\n' "$VERSION_FILE" >&2
+if [ -f "$RUST_VERSION_FILE" ]; then
+    RUST_VERSION="$(tr -d '[:space:]' < "$RUST_VERSION_FILE")"
+elif [ -f "$VERSION_FILE" ]; then
+    RUST_VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
+else
+    printf '[rust-portable] ERROR: missing version file: %s\n' "$RUST_VERSION_FILE" >&2
     exit 1
+fi
+if [ -f "$RELEASE_VERSION_FILE" ]; then
+    RELEASE_VERSION="$(tr -d '[:space:]' < "$RELEASE_VERSION_FILE")"
+else
+    RELEASE_VERSION="$RUST_VERSION"
 fi
 
 export PATH="$PREFIX/bin:$PATH"
@@ -43,6 +54,8 @@ echo " Rust Portable - Linux environment check"
 echo "============================================================"
 echo " Package     : $PREFIX"
 echo " Shared      : $SHARED_DIR"
+echo " Release     : $RELEASE_VERSION"
+echo " Rust        : $RUST_VERSION"
 case "$(uname -m)" in
     x86_64|amd64) EXPECTED_HOST="x86_64-unknown-linux-gnu" ;;
     aarch64|arm64) EXPECTED_HOST="aarch64-unknown-linux-gnu" ;;
@@ -74,7 +87,7 @@ fi
 
 echo "[check] rust version"
 ACTUAL_VERSION="$(rustc --version 2>/dev/null | awk '{ print $2 }')" || ACTUAL_VERSION=""
-EXPECTED_VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
+EXPECTED_VERSION="$RUST_VERSION"
 if [ "$ACTUAL_VERSION" != "$EXPECTED_VERSION" ]; then
     fail_check "rustc reports $ACTUAL_VERSION, expected $EXPECTED_VERSION"
 else

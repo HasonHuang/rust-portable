@@ -7,6 +7,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 BUNDLE_ROOT="$(dirname -- "$SCRIPT_DIR")"
 PACKAGES_DIR="$SCRIPT_DIR/packages"
 VERSION_FILE="$BUNDLE_ROOT/VERSION"
+RUST_VERSION_FILE="$BUNDLE_ROOT/RUST_VERSION"
+RELEASE_VERSION_FILE="$BUNDLE_ROOT/RELEASE_VERSION"
 
 PREFIX=""
 CONFIGURE_PATH=1
@@ -217,9 +219,48 @@ else
     warn "cannot detect the glibc version; Rust needs glibc 2.17 or newer"
 fi
 
-[ -f "$VERSION_FILE" ] || die "missing file: $VERSION_FILE"
-VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid VERSION: $VERSION"
+read_versions_env() {
+    local key="$1"
+    local file="$BUNDLE_ROOT/versions.env"
+    [ -f "$file" ] || return 0
+    awk -F= -v key="$key" '
+        /^[[:space:]]*#/ { next }
+        /^[[:space:]]*$/ { next }
+        {
+            name = $1
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+            if (name == key) {
+                sub(/^[^=]*=/, "")
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+                print
+                exit
+            }
+        }
+    ' "$file"
+}
+
+if [ -f "$RUST_VERSION_FILE" ]; then
+    RUST_VERSION="$(tr -d '[:space:]' < "$RUST_VERSION_FILE")"
+elif [ -f "$VERSION_FILE" ]; then
+    RUST_VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
+else
+    RUST_VERSION="$(read_versions_env RUST_VERSION | tr -d '\r')"
+    [ -n "$RUST_VERSION" ] || die "missing file: $RUST_VERSION_FILE"
+fi
+[[ "$RUST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid RUST_VERSION: $RUST_VERSION"
+
+if [ -f "$RELEASE_VERSION_FILE" ]; then
+    RELEASE_VERSION="$(tr -d '[:space:]' < "$RELEASE_VERSION_FILE")"
+else
+    RELEASE_VERSION="$(read_versions_env RELEASE_VERSION | tr -d '\r')"
+    [ -n "$RELEASE_VERSION" ] || RELEASE_VERSION="$RUST_VERSION"
+fi
+[[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$ ]] \
+    || die "invalid RELEASE_VERSION: $RELEASE_VERSION"
+case "$RELEASE_VERSION" in
+    "$RUST_VERSION"|"$RUST_VERSION"-r[0-9]*) ;;
+    *) die "RELEASE_VERSION $RELEASE_VERSION must start with RUST_VERSION $RUST_VERSION" ;;
+esac
 
 # Read the target from the package metadata, or from the component names.
 BUNDLE_TARGET=""
@@ -366,17 +407,27 @@ done
 [ "$PREFIX" != "/" ] || die "refusing to install to /"
 
 HELPERS_DIR="$PREFIX/share/rust-portable"
-MARKER="$HELPERS_DIR/VERSION"
-INSTALLED_VERSION=""
-if [ -f "$MARKER" ]; then
-    INSTALLED_VERSION="$(tr -d '[:space:]' < "$MARKER")"
+RELEASE_MARKER="$HELPERS_DIR/RELEASE_VERSION"
+LEGACY_MARKER="$HELPERS_DIR/VERSION"
+INSTALLED_RELEASE_VERSION=""
+if [ -f "$RELEASE_MARKER" ]; then
+    INSTALLED_RELEASE_VERSION="$(tr -d '[:space:]' < "$RELEASE_MARKER")"
+elif [ -f "$LEGACY_MARKER" ]; then
+    INSTALLED_RELEASE_VERSION="$(tr -d '[:space:]' < "$LEGACY_MARKER")"
+    if [ -f "$HELPERS_DIR/BUILD-INFO.txt" ]; then
+        INSTALLED_REVISION="$(awk '/^Bundle revision:/ { print $3; exit }' \
+            "$HELPERS_DIR/BUILD-INFO.txt" | tr -d '\r')"
+        if [ -n "$INSTALLED_REVISION" ] && [ "$INSTALLED_REVISION" != "none" ]; then
+            INSTALLED_RELEASE_VERSION="$INSTALLED_RELEASE_VERSION-$INSTALLED_REVISION"
+        fi
+    fi
 fi
 
 if [ -e "$PREFIX" ] && [ ! -d "$PREFIX" ]; then
     die "the prefix exists and is not a directory: $PREFIX"
 fi
 if [ -d "$PREFIX" ] && [ -n "$(ls -A "$PREFIX" 2>/dev/null)" ]; then
-    if [ -z "$INSTALLED_VERSION" ] && [ "$FORCE" -ne 1 ]; then
+    if [ -z "$INSTALLED_RELEASE_VERSION" ] && [ "$FORCE" -ne 1 ]; then
         if [ "$INTERACTIVE" -eq 1 ] \
             && ask_yes_no "The prefix is not empty and is not a rust-portable installation. Continue" "n"; then
             FORCE=1
@@ -384,12 +435,14 @@ if [ -d "$PREFIX" ] && [ -n "$(ls -A "$PREFIX" 2>/dev/null)" ]; then
             die "the prefix is not empty and is not a rust-portable installation: $PREFIX. Use --force or another --prefix."
         fi
     fi
-    if [ -n "$INSTALLED_VERSION" ] && [ "$INSTALLED_VERSION" != "$VERSION" ] && [ "$FORCE" -ne 1 ]; then
+    if [ -n "$INSTALLED_RELEASE_VERSION" ] \
+        && [ "$INSTALLED_RELEASE_VERSION" != "$RELEASE_VERSION" ] \
+        && [ "$FORCE" -ne 1 ]; then
         if [ "$INTERACTIVE" -eq 1 ] \
-            && ask_yes_no "The prefix contains rust-portable $INSTALLED_VERSION. Replace it with $VERSION" "n"; then
+            && ask_yes_no "The prefix contains rust-portable $INSTALLED_RELEASE_VERSION. Replace it with $RELEASE_VERSION" "n"; then
             FORCE=1
         else
-            die "the prefix contains rust-portable $INSTALLED_VERSION; use --force to replace it with $VERSION."
+            die "the prefix contains rust-portable $INSTALLED_RELEASE_VERSION; use --force to replace it with $RELEASE_VERSION."
         fi
     fi
 fi
@@ -422,7 +475,7 @@ for package in "$PACKAGES_DIR"/*.tar.xz; do
         || die "package is not listed in SHA256SUMS: $package_name"
 done
 
-log "Installing Rust $VERSION to $PREFIX"
+log "Installing Rust $RUST_VERSION ($RELEASE_VERSION) to $PREFIX"
 mkdir -p "$PREFIX"
 
 for package in "$PACKAGES_DIR"/*.tar.xz; do
@@ -449,7 +502,9 @@ cp -f "$SCRIPT_DIR/doctor.sh" "$HELPERS_DIR/doctor.sh"
 cp -f "$SCRIPT_DIR/uninstall.sh" "$HELPERS_DIR/uninstall.sh"
 cp -f "$SCRIPT_DIR/add-component.sh" "$HELPERS_DIR/add-component.sh"
 cp -f "$SCRIPT_DIR/README.md" "$HELPERS_DIR/README-linux.md"
-cp -f "$VERSION_FILE" "$HELPERS_DIR/VERSION"
+printf '%s\n' "$RUST_VERSION" > "$HELPERS_DIR/VERSION"
+printf '%s\n' "$RUST_VERSION" > "$HELPERS_DIR/RUST_VERSION"
+printf '%s\n' "$RELEASE_VERSION" > "$HELPERS_DIR/RELEASE_VERSION"
 for name in BUILD-INFO.txt README.md LICENSE CHANGELOG.md; do
     if [ -f "$BUNDLE_ROOT/$name" ]; then
         cp -f "$BUNDLE_ROOT/$name" "$HELPERS_DIR/$name"
@@ -462,8 +517,8 @@ chmod 755 "$HELPERS_DIR/env.sh" "$HELPERS_DIR/doctor.sh" \
 
 ACTUAL_VERSION="$("$PREFIX/bin/rustc" --version 2>/dev/null | awk '{ print $2 }')" \
     || die "cannot run $PREFIX/bin/rustc"
-[ "$ACTUAL_VERSION" = "$VERSION" ] \
-    || die "rustc reports $ACTUAL_VERSION, expected $VERSION"
+[ "$ACTUAL_VERSION" = "$RUST_VERSION" ] \
+    || die "rustc reports $ACTUAL_VERSION, expected $RUST_VERSION"
 
 remove_shell_block() {
     local file="$1"
@@ -525,8 +580,10 @@ if [ "$CONFIGURE_PATH" -eq 1 ]; then
 fi
 
 echo
-log "Rust $VERSION installed."
+log "Rust $RUST_VERSION installed. Release $RELEASE_VERSION."
 printf '  Prefix:   %s\n' "$PREFIX"
+printf '  Release:  %s\n' "$RELEASE_VERSION"
+printf '  Rust:     %s\n' "$RUST_VERSION"
 printf '  Activate: . "%s"\n' "$HELPERS_DIR/env.sh"
 printf '  Check:    "%s"\n' "$HELPERS_DIR/doctor.sh"
 

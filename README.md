@@ -4,7 +4,10 @@ Windows 使用便携包。
 Linux 使用离线安装包。
 平台无关文件放在 `shared/`。
 
-版本号等于 Rust 版本号。当前版本见 `VERSION`。
+版本号保存在根目录 `versions.env`。
+`RUST_VERSION` 是 Rust 工具链版本。
+`RELEASE_VERSION` 是发布版本，例如 `1.100.0` 或 `1.100.0-r1`。
+发布版本必须以 Rust 版本开头。
 
 同一 Rust 版本的修订包使用标签 `v<version>-r<N>`，例如 `v1.100.0-r2`。
 修订包的文件名包含 `-r<N>`，例如 `-r2`。
@@ -152,7 +155,7 @@ Linux：
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-示例使用版本 `1.100.0`。按 `VERSION` 替换版本号。
+示例使用版本 `1.100.0`。按 `versions.env` 的 `RELEASE_VERSION` 替换版本号。
 
 Windows 解压路径可以包含空格。
 Linux 安装前缀不能包含空格。
@@ -162,7 +165,7 @@ Linux 安装前缀不能包含空格。
 
 | 平台 | 目录 | 状态 | 内容 |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | `windows/` | 可用 | Rust（见 `VERSION`）、MinGW-w64 GCC 16.2.0、启动脚本 |
+| Windows 10/11 x64 | `windows/` | 可用 | Rust（见 `versions.env` 的 `RUST_VERSION`）、MinGW-w64 GCC 16.2.0、启动脚本 |
 | Linux x64 / arm64（RHEL 系、Debian、Ubuntu） | `linux/` | 可用 | Rust 官方组件离线安装包、安装脚本 |
 | 平台无关 | `shared/` | 可用 | 示例、C 测试源码、许可证、版本记录 |
 
@@ -476,7 +479,7 @@ sudo /opt/rust-portable/share/rust-portable/add-component.sh \
 ```
 
 arm64 使用 `aarch64-unknown-linux-gnu` 的组件包。
-文件名中的版本按 `VERSION` 替换。
+文件名中的版本按 `versions.env` 的 `RELEASE_VERSION` 替换。
 补装组件不改变 Rust 版本。
 
 ### 升级与卸载
@@ -637,12 +640,18 @@ npm 包的构建和发布见 `docs/NPM.md`。
 
 规则：
 
-- `VERSION` 是唯一版本来源。版本号等于 Rust 版本号。
-- 构建脚本检查 `rustc --version` 是否等于 `VERSION`。
-- 同一 Rust 版本的修订包使用 `v<version>-r<N>` 标签。
-- 修订包的资产名包含 `-r<N>`。
+- `versions.env` 是唯一版本来源。
+- `RUST_VERSION` 是 Rust 工具链版本。只有 Rust 升级时修改它。
+- `RELEASE_VERSION` 是发布版本。每次发布修改它。
+- 发布版本必须是 `MAJOR.MINOR.PATCH` 或 `MAJOR.MINOR.PATCH-rN`。
+- 发布版本必须以 `RUST_VERSION` 开头。
+- 构建脚本检查 `rustc --version` 是否等于 `RUST_VERSION`。
+- 修订发布不修改 `RUST_VERSION`。
+- 工作流读取两个版本，并创建标签 `v<RELEASE_VERSION>`。
 
 工作流输入：
 
-- `revision`：打包修订号，例如 `r2`。
+- `draft`：创建草稿 Release。
 - `dry_run`：只构建并上传 artifact，不创建 Release。
+- `npm_only`：只发布已有 Release 的 npm 包。
+- `npm_tag`：`npm_only` 使用的已有标签。

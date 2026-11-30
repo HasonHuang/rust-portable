@@ -3,7 +3,8 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
-VERSION=""
+RUST_VERSION=""
+RELEASE_VERSION=""
 REVISION=""
 ARCH=""
 OUTPUT_DIR="$REPO_ROOT/dist"
@@ -32,10 +33,8 @@ Usage: scripts/build-linux.sh [options]
 Build the Linux offline installer archive.
 
 Options:
-  --version VERSION   Rust version. Default: read the VERSION file.
   --arch ARCH         Target architecture: x64 or arm64.
                       Default: the architecture of this machine.
-  --revision REV      Optional packaging revision, for example r2.
   --output-dir DIR    Output directory. Default: dist
   --skip-doctor       Do not run the install and self-check test.
   --keep-staging      Keep the staging directory.
@@ -45,24 +44,6 @@ EOF
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --version)
-            [ $# -ge 2 ] || die "--version needs a value"
-            VERSION="$2"
-            shift 2
-            ;;
-        --version=*)
-            VERSION="${1#*=}"
-            shift
-            ;;
-        --revision)
-            [ $# -ge 2 ] || die "--revision needs a value"
-            REVISION="$2"
-            shift 2
-            ;;
-        --revision=*)
-            REVISION="${1#*=}"
-            shift
-            ;;
         --arch)
             [ $# -ge 2 ] || die "--arch needs a value"
             ARCH="$2"
@@ -99,13 +80,39 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ -z "$VERSION" ]; then
-    VERSION="$(tr -d '[:space:]' < "$REPO_ROOT/VERSION")"
-fi
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid version: $VERSION"
-if [ -n "$REVISION" ]; then
-    [[ "$REVISION" =~ ^r[0-9]+$ ]] || die "invalid revision: $REVISION. Use r<N>, for example r2."
-fi
+read_version() {
+    local key="$1"
+    local file="$REPO_ROOT/versions.env"
+    [ -f "$file" ] || die "missing version file: $file"
+    awk -F= -v key="$key" '
+        /^[[:space:]]*#/ { next }
+        /^[[:space:]]*$/ { next }
+        {
+            name = $1
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
+            if (name == key) {
+                sub(/^[^=]*=/, "")
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+                print
+                exit
+            }
+        }
+    ' "$file"
+}
+
+RUST_VERSION="$(read_version RUST_VERSION | tr -d '\r')"
+RELEASE_VERSION="$(read_version RELEASE_VERSION | tr -d '\r')"
+[ -n "$RUST_VERSION" ] || die "missing RUST_VERSION in versions.env"
+[ -n "$RELEASE_VERSION" ] || die "missing RELEASE_VERSION in versions.env"
+[[ "$RUST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid RUST_VERSION: $RUST_VERSION"
+[[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$ ]] || die "invalid RELEASE_VERSION: $RELEASE_VERSION"
+case "$RELEASE_VERSION" in
+    "$RUST_VERSION"|"$RUST_VERSION"-r[0-9]*) ;;
+    *) die "RELEASE_VERSION $RELEASE_VERSION must start with RUST_VERSION $RUST_VERSION" ;;
+esac
+case "$RELEASE_VERSION" in
+    *-r[0-9]*) REVISION="${RELEASE_VERSION##*-}" ;;
+esac
 
 if [ -z "$ARCH" ]; then
     case "$(uname -m)" in
@@ -128,7 +135,7 @@ case "$ARCH" in
         ;;
 esac
 
-ASSET_VERSION="$VERSION${REVISION:+-$REVISION}"
+ASSET_VERSION="$RELEASE_VERSION"
 
 # The install self-check runs only when this machine can run the target binaries.
 CAN_RUN_TESTS=0
@@ -147,8 +154,8 @@ mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd -- "$OUTPUT_DIR" && pwd -P)"
 
 if [ -z "$PACKAGES_DIR" ]; then
-    PACKAGES_DIR="$REPO_ROOT/build/linux-packages/$VERSION/$ARCH"
-    LEGACY_DIR="$REPO_ROOT/build/linux-packages/$VERSION"
+    PACKAGES_DIR="$REPO_ROOT/build/linux-packages/$RUST_VERSION/$ARCH"
+    LEGACY_DIR="$REPO_ROOT/build/linux-packages/$RUST_VERSION"
     if [ ! -f "$PACKAGES_DIR/SHA256SUMS" ] && [ "$ARCH" = "x64" ] \
         && [ -f "$LEGACY_DIR/SHA256SUMS" ] \
         && [ -n "$(find "$LEGACY_DIR" -maxdepth 1 -name '*.tar.xz' -print -quit)" ]; then
@@ -174,7 +181,7 @@ if [ ! -f "$PACKAGES_DIR/SHA256SUMS" ] \
     || [ -z "$(find "$PACKAGES_DIR" -maxdepth 1 -name '*.tar.xz' -print -quit)" ]; then
     log "Component packages are missing; running prepare-linux.sh"
     bash "$REPO_ROOT/scripts/prepare-linux.sh" \
-        --version "$VERSION" --arch "$ARCH" --output-dir "$PACKAGES_DIR"
+        --arch "$ARCH" --output-dir "$PACKAGES_DIR"
 fi
 
 STAGE_ROOT="$OUTPUT_DIR/_stage"
@@ -193,7 +200,7 @@ sha256_of() {
     fi
 }
 
-log "Preparing staging directory for v$VERSION"
+log "Preparing staging directory for v$RELEASE_VERSION"
 rm -rf "$STAGE_ROOT"
 mkdir -p "$PACKAGE_ROOT"
 
@@ -210,7 +217,9 @@ for name in README.md LICENSE CHANGELOG.md; do
     fi
 done
 
-printf '%s\n' "$VERSION" > "$PACKAGE_ROOT/VERSION"
+printf '%s\n' "$RUST_VERSION" > "$PACKAGE_ROOT/VERSION"
+printf '%s\n' "$RUST_VERSION" > "$PACKAGE_ROOT/RUST_VERSION"
+printf '%s\n' "$RELEASE_VERSION" > "$PACKAGE_ROOT/RELEASE_VERSION"
 
 (
     cd "$PACKAGE_ROOT/linux/packages"
@@ -246,7 +255,8 @@ COMPONENT_LIST="$(cd "$PACKAGE_ROOT/linux/packages" && ls -1 ./*.tar.xz | sed 's
 {
     printf 'rust-portable %s\n' "$ASSET_VERSION"
     printf 'Platform: linux-%s\n' "$ARCH"
-    printf 'Rust version: %s\n' "$VERSION"
+    printf 'Rust version: %s\n' "$RUST_VERSION"
+    printf 'Release version: %s\n' "$RELEASE_VERSION"
     printf 'Bundle revision: %s\n' "${REVISION:-none}"
     printf 'Built (UTC): %s\n' "$BUILT_AT"
     printf 'Git commit: %s\n' "$GIT_COMMIT"
@@ -314,7 +324,8 @@ if [ "$KEEP_STAGING" -eq 0 ]; then
 fi
 
 log "Linux package created."
-printf '  Version : %s\n' "$VERSION"
+printf '  Release : %s\n' "$RELEASE_VERSION"
+printf '  Rust    : %s\n' "$RUST_VERSION"
 if [ -n "$REVISION" ]; then
     printf '  Revision: %s\n' "$REVISION"
 fi

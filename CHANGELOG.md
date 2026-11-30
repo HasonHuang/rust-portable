@@ -2,6 +2,13 @@
 
 ## 未发布
 
+- 版本设置改为 `versions.env`。`RUST_VERSION` 是 Rust 工具链版本，`RELEASE_VERSION` 是发布版本。
+- 工作流直接读取 `versions.env`。删除 `revision` 输入和标签版本解析。
+- 构建脚本不再接收版本参数。脚本只读取 `versions.env`。
+- 包内新增 `RUST_VERSION` 和 `RELEASE_VERSION`。保留 `VERSION` 以兼容旧安装器。
+- 安装器和自检脚本同时显示发布版本和 Rust 版本。重新安装时按发布版本比较。
+- npm 修订版自动追加 `r<N>` dist-tag。
+- Release 工作流新增预检。Rust 版本不存在时提前失败。
 - Release 工作流新增 npm 发布作业。作业使用 Trusted Publishing，不需要 token。
 - 设置仓库变量 `NPM_AUTO_PUBLISH=true` 后，Release 工作流自动发布 npm 包。
 - Release 工作流新增 `npm_only` 手动入口，用于发布已有 Release 的 npm 包。

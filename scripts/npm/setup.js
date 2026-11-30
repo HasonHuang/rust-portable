@@ -232,7 +232,7 @@ async function decideExisting(directory) {
   if (same && !options.force) {
     if (rl) {
       const again = await askYesNo(
-        `rust-portable ${archive.bundleVersion} is already installed at ${directory}. Reinstall`,
+        `rust-portable ${archive.releaseVersion || archive.bundleVersion} is already installed at ${directory}. Reinstall`,
         false
       );
       if (!again) return { install: false, force: false };
@@ -265,7 +265,7 @@ async function decideExisting(directory) {
     const installed = info.version || 'an unknown version';
     if (rl) {
       const replace = await askYesNo(
-        `The destination contains rust-portable ${installed}. Replace it with ${archive.bundleVersion}`,
+        `The destination contains rust-portable ${installed}. Replace it with ${archive.releaseVersion || archive.bundleVersion}`,
         false
       );
       if (!replace) {
@@ -298,7 +298,7 @@ async function confirm(summary) {
 
 function summaryWindows(destination, install) {
   const lines = [
-    `rust-portable ${archive.bundleVersion}`,
+    `rust-portable ${archive.releaseVersion || archive.bundleVersion}`,
     '  Platform:   win32-x64',
     `  Directory:  ${destination}`,
     `  Configure:  ${options.configurePath ? 'yes' : 'no'}`,
@@ -312,7 +312,7 @@ function summaryWindows(destination, install) {
 
 function summaryLinux(prefix, userLevel, install) {
   const lines = [
-    `rust-portable ${archive.bundleVersion}`,
+    `rust-portable ${archive.releaseVersion || archive.bundleVersion}`,
     `  Platform:   ${archive.platform}`,
     `  Prefix:     ${prefix}`,
     `  Type:       ${userLevel ? 'user-level' : 'system-level'}`,
@@ -393,7 +393,7 @@ async function runWindows() {
     fs.renameSync(staging, destination);
     log(`Extracted to ${destination}`);
   } else {
-    log(`rust-portable ${archive.bundleVersion} is already installed at ${destination}`);
+    log(`rust-portable ${archive.releaseVersion || archive.bundleVersion} is already installed at ${destination}`);
   }
 
   if (options.configurePath) {
@@ -476,7 +476,7 @@ async function runLinux() {
   closePrompts();
 
   if (!decision.install) {
-    log(`rust-portable ${archive.bundleVersion} is already installed at ${prefix}`);
+    log(`rust-portable ${archive.releaseVersion || archive.bundleVersion} is already installed at ${prefix}`);
     printLinuxNextSteps(prefix);
     return;
   }
