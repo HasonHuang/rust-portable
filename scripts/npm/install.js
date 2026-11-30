@@ -74,12 +74,6 @@ function main() {
   }
 
   const destination = defaultDestination();
-  if (archive.platform === 'win32-x64' && /\s/.test(destination)) {
-    fail(
-      `Install path contains spaces: ${destination}\n` +
-      'Set RUST_PORTABLE_INSTALL_DIR to a path without spaces, for example C:\\rust-portable.'
-    );
-  }
 
   const force = process.env.RUST_PORTABLE_FORCE === '1';
 

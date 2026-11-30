@@ -323,7 +323,7 @@ All data comes from the npm chunk packages. Setup does not use GitHub.
 Windows:
 
 - The toolchain is extracted to a directory. No system installation.
-- The path must not contain spaces.
+- Paths with spaces are supported, for example \`D:\\Program Files\\rust-portable\`.
 - Setup can run \`configure-env.bat\` and \`doctor.bat\`.
 
 Linux:

@@ -124,7 +124,7 @@ npm install @ihason/rust-portable
 Windows 安装后运行 `windows\configure-env.bat`。
 Linux 安装后运行 `bash rust-portable/linux/install.sh`。
 
-Windows 安装目录不能包含空格。
+Windows 安装目录可以包含空格，例如 `D:\Program Files\rust-portable`。
 Linux 安装前缀必须是绝对路径，不能包含空格。
 
 完整安装、升级、卸载和故障排查见 `docs/NPM.md`。
@@ -145,7 +145,8 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 示例使用版本 `1.100.0`。按 `VERSION` 替换版本号。
 
-Windows 解压路径和 Linux 安装前缀不能包含空格。
+Windows 解压路径可以包含空格。
+Linux 安装前缀不能包含空格。
 `BUILD-INFO.txt` 记录版本、构建时间、Rust 版本和平台信息。
 
 ## 1. 平台与目录
@@ -197,10 +198,10 @@ Windows 使用便携包。
 ### 2.1 前置条件
 
 - Windows 10 或 Windows 11，x64。
-- 路径不含空格。推荐短英文路径，例如 `D:\rust-portable`。
+- 路径可以包含空格，例如 `D:\Program Files\rust-portable`。
 - 普通用户权限即可。`configure-env.bat` 不需要管理员权限。
 
-> 路径限制来自 WinLibs MinGW GCC。GCC 不能正确处理含空格的路径。
+> 已验证 WinLibs MinGW GCC 16.2 在含空格路径下可以编译 C 程序。
 
 ### 2.2 安装
 
@@ -226,6 +227,13 @@ Windows 使用便携包。
 
 `configure-env.bat` 只写当前用户的 `HKCU\Environment`。
 它不写系统环境变量，也不需要管理员权限。
+`configure-env.bat` 和 `remove-env.bat` 使用纯批处理，不需要 PowerShell。
+
+用户 PATH 总长度不能超过 7000 字符。
+超过时脚本报错，并且不修改环境变量。
+
+安装或卸载完成后，脚本会打印已写入的用户环境变量。
+写入失败时，脚本会打印可以手动设置的值。
 
 移动目录后，在新位置重新运行 `configure-env.bat`。
 
@@ -519,9 +527,14 @@ export CARGO_NET_OFFLINE=true
 
 **路径含空格**
 
-Windows 包路径和 Linux 安装前缀都不支持空格。
-Windows：把整个包移动到无空格路径，再运行 `windows\configure-env.bat`。
-Linux：使用不含空格的前缀。
+Windows 支持含空格的包路径，例如 `D:\Program Files\rust-portable`。
+Linux 安装前缀不支持空格，请使用不含空格的前缀。
+
+**Windows 提示用户 PATH 过长**
+
+Windows 安装和卸载脚本使用纯批处理。
+用户 PATH 总长度不能超过 7000 字符。
+删除不用的 PATH 条目后，重新运行 `windows\configure-env.bat`。
 
 **Cargo 下载很慢**
 

@@ -8,9 +8,6 @@ if ([string]::IsNullOrWhiteSpace($windowsDir)) {
 }
 
 $packageRoot = Split-Path -Parent $windowsDir
-if ($packageRoot -match '\s') {
-    throw "The package path must not contain spaces. Current path: $packageRoot"
-}
 
 $cargoHome = Join-Path $windowsDir 'cargo'
 $rustupHome = Join-Path $windowsDir 'rustup'

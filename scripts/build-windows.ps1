@@ -118,7 +118,10 @@ $required = @(
     (Join-Path $windowsSrc 'cargo\bin\cargo.exe'),
     (Join-Path $windowsSrc 'cargo\bin\rustup.exe'),
     (Join-Path $windowsSrc 'toolchain\mingw64\bin\gcc.exe'),
+    (Join-Path $windowsSrc 'configure-env.bat'),
+    (Join-Path $windowsSrc 'remove-env.bat'),
     (Join-Path $windowsSrc 'doctor.bat'),
+    (Join-Path $windowsSrc 'scripts\env-core.bat'),
     (Join-Path $sharedSrc 'examples\hello\Cargo.toml'),
     (Join-Path $sharedSrc 'tests\smoke.c')
 )

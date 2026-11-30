@@ -207,5 +207,5 @@ bash /tmp/rustc-1.100.0-x86_64-unknown-linux-gnu/install.sh \
 - Linux：`add-component.sh` 和 `uninstall.sh` 通过。
 - Linux：x64 和 arm64 的离线容器测试由 GitHub Actions 在发布时执行。
 - Windows：`doctor.bat`、临时 Rust 项目、C/C++ 编译和示例由 GitHub Actions 在发布时执行。
-- Windows：便携包在无空格路径下复制、迁移和卸载通过。
-- 含空格路径会被 Windows 启动脚本明确拒绝（MinGW GCC 的内部限制）。
+- Windows：安装和卸载脚本在含空格路径（例如 `D:\Program Files\rust-portable`）下通过。
+- Windows：`doctor.bat` 在含空格路径下通过，包括 WinLibs MinGW GCC 16.2 的 C 编译。

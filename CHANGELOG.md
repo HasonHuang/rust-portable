@@ -9,6 +9,11 @@
 - npm CLI 的平台包缺失提示增加 npx 缓存清理步骤。
 - `scripts/npm/publish.mjs` 支持 npm Trusted Publishing。
 - `scripts/npm/build.mjs` 支持合并的 `SHA256SUMS`。
+- Windows 的 `configure-env.bat` 和 `remove-env.bat` 改为纯批处理，不再依赖 PowerShell。
+- Windows 安装时用户 PATH 超过 7000 字符会明确报错，不会写入不完整的环境变量。
+- Windows 安装目录支持空格，例如 `D:\Program Files\rust-portable`。
+- Windows 安装和卸载完成后打印已写入的环境变量；写入失败时打印可手动配置的值。
+- npm setup 和 npm install 不再拒绝含空格的 Windows 安装目录。
 
 ## 1.100.0 - 2026-11-29
 

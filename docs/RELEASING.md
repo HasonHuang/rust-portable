@@ -456,7 +456,7 @@ gh release upload v1.100.0 \
 
 ### 安装（Windows）
 
-1. 解压到不含空格的路径。
+1. 解压到目标路径。支持含空格的路径，例如 `D:\Program Files\rust-portable`。
 2. 运行 `windows\configure-env.bat`。
 3. 重新打开终端。
 4. 运行 `windows\doctor.bat`。
@@ -475,7 +475,6 @@ gh release upload v1.100.0 \
 
 ### 已知限制
 
-- Windows 路径不能包含空格。
 - Linux 安装前缀不能包含空格。
 - Windows 仅支持 x64。
 - Linux 支持 x86_64 和 aarch64，不支持 i686 和 musl。

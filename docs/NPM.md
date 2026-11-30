@@ -70,7 +70,7 @@ npm 根据 `os` 和 `cpu` 只安装当前平台包。
 - Windows 10 1803 或更新版本，或 Windows 11。
 - x64 架构。
 - `%SystemRoot%\System32\tar.exe` 存在。
-- 安装目录不含空格。
+- 安装目录可以包含空格，例如 `D:\Program Files\rust-portable`。
 
 ### 3.3 Linux
 
@@ -164,6 +164,8 @@ Linux 系统级安装使用 `--system`，setup 只对安装脚本使用 sudo。
 
 Windows 没有系统级安装。
 工具链解压到指定目录。
+Windows 安装脚本使用纯批处理，不需要 PowerShell。
+用户 PATH 总长度不能超过 7000 字符。
 
 setup 可以自动运行：
 
@@ -272,7 +274,7 @@ export RUST_PORTABLE_INSTALL_DIR="$HOME/rust-portable"
 ```
 
 `RUST_PORTABLE_INSTALL_DIR` 是完整目录。
-Windows 路径不能包含空格。
+Windows 路径可以包含空格。
 
 强制替换已有目录：
 
@@ -365,12 +367,13 @@ node node_modules\@ihason\rust-portable-win32-x64\setup.js
 
 ### 8.4 安装目录包含空格
 
-Windows 安装目录不能包含空格。
-使用 `--dir` 指定无空格目录：
+Windows 支持包含空格的安装目录，例如：
 
 ```powershell
-npx @ihason/rust-portable setup --dir D:\rust-portable
+npx @ihason/rust-portable setup --dir "D:\Program Files\rust-portable"
 ```
+
+Linux 安装前缀不能包含空格。
 
 ### 8.5 使用了 sudo npx
 
@@ -466,6 +469,18 @@ npx @ihason/rust-portable setup
 ```
 
 清理后，npm 会重新安装平台包。
+
+### 8.11 Windows 用户 PATH 过长
+
+Windows 安装脚本使用纯批处理写入用户 PATH。
+用户 PATH 总长度不能超过 7000 字符。
+错误：
+
+```text
+[rust-portable] ERROR: the user PATH is too long for this installer (limit: 7000 characters).
+```
+
+删除不用的 PATH 条目后，重新运行 `<安装目录>\windows\configure-env.bat`。
 
 ## 9. 离线说明
 

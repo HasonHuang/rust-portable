@@ -379,13 +379,6 @@ async function runWindows() {
     options.runDoctor = await askYesNo('Run the self-check after extraction', true);
   }
 
-  if (/\s/.test(destination)) {
-    fail(
-      `The install directory contains spaces: ${destination}\n` +
-      'Use --dir with a path without spaces, for example D:\\rust-portable.'
-    );
-  }
-
   const decision = await decideExisting(destination);
   if (decision.install || options.configurePath || options.runDoctor) {
     await confirm(summaryWindows(destination, decision.install));

@@ -6,14 +6,6 @@ set "RUST_PORTABLE_WINDOWS_DIR=%~dp0"
 if "%RUST_PORTABLE_WINDOWS_DIR:~-1%"=="\" set "RUST_PORTABLE_WINDOWS_DIR=%RUST_PORTABLE_WINDOWS_DIR:~0,-1%"
 for %%I in ("%RUST_PORTABLE_WINDOWS_DIR%\..") do set "RUST_PORTABLE_HOME=%%~fI"
 
-set "ROOT_NO_SPACES=%RUST_PORTABLE_HOME: =%"
-if not "%ROOT_NO_SPACES%"=="%RUST_PORTABLE_HOME%" (
-    echo [rust-portable] ERROR: the package path contains spaces.
-    echo [rust-portable] Current path: %RUST_PORTABLE_HOME%
-    echo [rust-portable] Move the whole package to a path without spaces, for example D:\rust-portable.
-    exit /b 1
-)
-
 set "CARGO_HOME=%RUST_PORTABLE_WINDOWS_DIR%\cargo"
 set "RUSTUP_HOME=%RUST_PORTABLE_WINDOWS_DIR%\rustup"
 set "MINGW_HOME=%RUST_PORTABLE_WINDOWS_DIR%\toolchain\mingw64"
