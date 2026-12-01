@@ -1,6 +1,6 @@
 # 版本与来源
 
-采集日期：2026-11-30
+采集日期：2026-12-01
 
 ## 发布包版本
 
@@ -145,7 +145,8 @@ windows\cargo\bin\rustup.exe component add rustfmt clippy rust-analyzer rust-src
 windows\cargo\bin\rustup.exe set profile minimal
 ```
 
-> `<RUST_VERSION>` 取 `versions.env` 中的 Rust 版本，例如 `1.100.1`。
+> `<RUST_VERSION>` 取发布标签中的 Rust 版本。
+> 例如标签 `v1.100.1` 对应 `1.100.1`。
 > 包内 `RUST_VERSION` 文件和 `BUILD-INFO.txt` 也记录该值。
 > 不要写成 `stable`，否则会安装当时的最新 stable，而不是发布版本。
 

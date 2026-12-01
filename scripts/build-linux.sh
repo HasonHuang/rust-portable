@@ -33,6 +33,8 @@ Usage: scripts/build-linux.sh [options]
 Build the Linux offline installer archive.
 
 Options:
+  --version VERSION   Rust version. Required.
+  --revision REV      Optional packaging revision, for example r1.
   --arch ARCH         Target architecture: x64 or arm64.
                       Default: the architecture of this machine.
   --output-dir DIR    Output directory. Default: dist
@@ -44,6 +46,24 @@ EOF
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --version)
+            [ $# -ge 2 ] || die "--version needs a value"
+            RUST_VERSION="$2"
+            shift 2
+            ;;
+        --version=*)
+            RUST_VERSION="${1#*=}"
+            shift
+            ;;
+        --revision)
+            [ $# -ge 2 ] || die "--revision needs a value"
+            REVISION="$2"
+            shift 2
+            ;;
+        --revision=*)
+            REVISION="${1#*=}"
+            shift
+            ;;
         --arch)
             [ $# -ge 2 ] || die "--arch needs a value"
             ARCH="$2"
@@ -80,39 +100,12 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-read_version() {
-    local key="$1"
-    local file="$REPO_ROOT/versions.env"
-    [ -f "$file" ] || die "missing version file: $file"
-    awk -F= -v key="$key" '
-        /^[[:space:]]*#/ { next }
-        /^[[:space:]]*$/ { next }
-        {
-            name = $1
-            gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
-            if (name == key) {
-                sub(/^[^=]*=/, "")
-                gsub(/^[[:space:]]+|[[:space:]]+$/, "")
-                print
-                exit
-            }
-        }
-    ' "$file"
-}
-
-RUST_VERSION="$(read_version RUST_VERSION | tr -d '\r')"
-RELEASE_VERSION="$(read_version RELEASE_VERSION | tr -d '\r')"
-[ -n "$RUST_VERSION" ] || die "missing RUST_VERSION in versions.env"
-[ -n "$RELEASE_VERSION" ] || die "missing RELEASE_VERSION in versions.env"
-[[ "$RUST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid RUST_VERSION: $RUST_VERSION"
-[[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$ ]] || die "invalid RELEASE_VERSION: $RELEASE_VERSION"
-case "$RELEASE_VERSION" in
-    "$RUST_VERSION"|"$RUST_VERSION"-r[0-9]*) ;;
-    *) die "RELEASE_VERSION $RELEASE_VERSION must start with RUST_VERSION $RUST_VERSION" ;;
-esac
-case "$RELEASE_VERSION" in
-    *-r[0-9]*) REVISION="${RELEASE_VERSION##*-}" ;;
-esac
+[ -n "$RUST_VERSION" ] || die "--version is required"
+[[ "$RUST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid Rust version: $RUST_VERSION"
+if [ -n "$REVISION" ]; then
+    [[ "$REVISION" =~ ^r[0-9]+$ ]] || die "invalid revision: $REVISION. Use r<N>, for example r1."
+fi
+RELEASE_VERSION="$RUST_VERSION${REVISION:+-$REVISION}"
 
 if [ -z "$ARCH" ]; then
     case "$(uname -m)" in
@@ -181,7 +174,7 @@ if [ ! -f "$PACKAGES_DIR/SHA256SUMS" ] \
     || [ -z "$(find "$PACKAGES_DIR" -maxdepth 1 -name '*.tar.xz' -print -quit)" ]; then
     log "Component packages are missing; running prepare-linux.sh"
     bash "$REPO_ROOT/scripts/prepare-linux.sh" \
-        --arch "$ARCH" --output-dir "$PACKAGES_DIR"
+        --version "$RUST_VERSION" --arch "$ARCH" --output-dir "$PACKAGES_DIR"
 fi
 
 STAGE_ROOT="$OUTPUT_DIR/_stage"

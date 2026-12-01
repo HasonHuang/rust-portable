@@ -1,101 +1,40 @@
 #!/usr/bin/env node
-// Read and validate versions.env.
+// Parse and validate a release tag.
 //
 // Usage:
-//   node scripts/version.mjs check
-//   node scripts/version.mjs --json
-//   node scripts/version.mjs --env
-//   node scripts/version.mjs --github-output
-//   node scripts/version.mjs --file PATH --json
+//   node scripts/version.mjs --tag v1.100.1-r1 --env
+//   node scripts/version.mjs --tag v1.100.1 --json
+//   node scripts/version.mjs check --tag v1.100.1-r1
 //
-// RUST_VERSION is the Rust toolchain version.
-// RELEASE_VERSION is the product release version.
-// The release version must start with the Rust version.
+// The tag is the only version source.
+// v<MAJOR.MINOR.PATCH> is a normal release.
+// v<MAJOR.MINOR.PATCH>-r<N> is a packaging revision.
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILE_NAME = 'versions.env';
-const KEYS = new Set(['RUST_VERSION', 'RELEASE_VERSION']);
-const RUST_PATTERN = /^\d+\.\d+\.\d+$/;
-const RELEASE_PATTERN = /^(\d+\.\d+\.\d+)(-r\d+)?$/;
+const TAG_PATTERN = /^v(\d+\.\d+\.\d+)(-r\d+)?$/;
 
-export function parseVersions(text, file = FILE_NAME) {
-  const values = new Map();
-  const lines = text.split(/\r?\n/);
-
-  lines.forEach((line, index) => {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) {
-      return;
-    }
-
-    const separator = trimmed.indexOf('=');
-    if (separator <= 0) {
-      throw new Error(`${file}:${index + 1}: expected KEY=VALUE`);
-    }
-
-    const key = trimmed.slice(0, separator).trim();
-    const value = trimmed.slice(separator + 1).trim();
-    if (!KEYS.has(key)) {
-      throw new Error(`${file}:${index + 1}: unknown key '${key}'. Use RUST_VERSION or RELEASE_VERSION.`);
-    }
-    if (values.has(key)) {
-      throw new Error(`${file}:${index + 1}: duplicate key '${key}'.`);
-    }
-    if (!value) {
-      throw new Error(`${file}:${index + 1}: empty value for '${key}'.`);
-    }
-    values.set(key, value);
-  });
-
-  const rustVersion = values.get('RUST_VERSION');
-  const releaseVersion = values.get('RELEASE_VERSION');
-  if (!rustVersion) {
-    throw new Error(`${file}: missing RUST_VERSION.`);
-  }
-  if (!releaseVersion) {
-    throw new Error(`${file}: missing RELEASE_VERSION.`);
-  }
-  if (!RUST_PATTERN.test(rustVersion)) {
-    throw new Error(`${file}: invalid RUST_VERSION '${rustVersion}'. Use MAJOR.MINOR.PATCH.`);
-  }
-
-  const releaseMatch = RELEASE_PATTERN.exec(releaseVersion);
-  if (!releaseMatch) {
+export function parseTag(tag) {
+  const match = TAG_PATTERN.exec(tag);
+  if (!match) {
     throw new Error(
-      `${file}: invalid RELEASE_VERSION '${releaseVersion}'. ` +
-      'Use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rN.'
-    );
-  }
-  if (releaseMatch[1] !== rustVersion) {
-    throw new Error(
-      `${file}: RELEASE_VERSION '${releaseVersion}' must start with ` +
-      `RUST_VERSION '${rustVersion}'.`
+      `invalid tag '${tag}'. Use vMAJOR.MINOR.PATCH or ` +
+      'vMAJOR.MINOR.PATCH-rN.'
     );
   }
 
-  const revision = releaseMatch[2] ? releaseMatch[2].slice(1) : '';
+  const rustVersion = match[1];
+  const releaseVersion = tag.slice(1);
+  const revision = match[2] ? match[2].slice(1) : '';
   return {
     rustVersion,
     releaseVersion,
     revision,
-    tag: `v${releaseVersion}`,
+    tag,
     assetVersion: releaseVersion,
     npmVersion: releaseVersion
   };
-}
-
-export function readVersions(file = path.join(REPO, FILE_NAME)) {
-  let text;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch (error) {
-    throw new Error(`cannot read ${file}: ${error.message}`);
-  }
-  return parseVersions(text, file);
 }
 
 function optionValue(args, name) {
@@ -133,11 +72,10 @@ function printGithubOutput(versions) {
   ].join('\n'));
 }
 
-function printCheck(file, versions) {
-  console.log(`[version] file    : ${file}`);
+function printCheck(versions) {
+  console.log(`[version] Tag     : ${versions.tag}`);
   console.log(`[version] Rust    : ${versions.rustVersion}`);
   console.log(`[version] Release : ${versions.releaseVersion}`);
-  console.log(`[version] Tag     : ${versions.tag}`);
   if (versions.revision) {
     console.log(`[version] Revision: ${versions.revision}`);
   }
@@ -146,9 +84,12 @@ function printCheck(file, versions) {
 
 function main() {
   const args = process.argv.slice(2);
-  const file = path.resolve(optionValue(args, '--file') || path.join(REPO, FILE_NAME));
-  const versions = readVersions(file);
+  const tag = optionValue(args, '--tag').trim();
+  if (!tag) {
+    throw new Error('--tag is required');
+  }
 
+  const versions = parseTag(tag);
   if (args.includes('--env')) {
     printEnv(versions);
     return;
@@ -161,8 +102,8 @@ function main() {
     process.stdout.write(`${JSON.stringify(versions, null, 2)}\n`);
     return;
   }
-  if (args.includes('check') || args.length === 0) {
-    printCheck(file, versions);
+  if (args.includes('check') || args.length === 2) {
+    printCheck(versions);
     return;
   }
 

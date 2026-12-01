@@ -1,5 +1,7 @@
 [CmdletBinding()]
 param(
+    [string]$Version = '',
+    [string]$Revision = '',
     [string]$OutputDir = '',
     [switch]$SkipDoctor,
     [switch]$KeepStaging
@@ -75,68 +77,27 @@ function Get-ToolVersion {
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 
-function Read-VersionFile {
-    param([string]$Path)
-
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw "Missing version file: $Path"
-    }
-
-    $known = @('RUST_VERSION', 'RELEASE_VERSION')
-    $values = @{}
-    foreach ($line in Get-Content -LiteralPath $Path) {
-        $text = ([string]$line).Trim()
-        if ([string]::IsNullOrEmpty($text) -or $text.StartsWith('#')) {
-            continue
-        }
-        $separator = $text.IndexOf('=')
-        if ($separator -le 0) {
-            throw "Invalid line in ${Path}: $line"
-        }
-        $key = $text.Substring(0, $separator).Trim()
-        $value = $text.Substring($separator + 1).Trim()
-        if ($known -notcontains $key) {
-            throw "Unknown key '$key' in $Path. Use RUST_VERSION or RELEASE_VERSION."
-        }
-        if ($values.ContainsKey($key)) {
-            throw "Duplicate key '$key' in $Path"
-        }
-        $values[$key] = $value
-    }
-
-    foreach ($key in $known) {
-        if (-not $values.ContainsKey($key)) {
-            throw "Missing $key in $Path"
-        }
-    }
-    return $values
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    throw "Version is required. Pass the Rust version from the release tag."
+}
+if ($Version -notmatch '^\d+\.\d+\.\d+$') {
+    throw "Invalid Rust version '$Version'. Use MAJOR.MINOR.PATCH."
+}
+if ([string]::IsNullOrWhiteSpace($Revision)) {
+    $Revision = ''
+} elseif ($Revision -notmatch '^r[0-9]+$') {
+    throw "Invalid revision '$Revision'. Use r<N>, for example r1."
 }
 
-$versions = Read-VersionFile -Path (Join-Path $repoRoot 'versions.env')
-$rustVersion = [string]$versions['RUST_VERSION']
-$releaseVersion = [string]$versions['RELEASE_VERSION']
-
-if ($rustVersion -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Invalid RUST_VERSION '$rustVersion'. Use MAJOR.MINOR.PATCH."
+$rustVersion = $Version
+$releaseVersion = $Version
+if ($Revision) {
+    $releaseVersion = "$Version-$Revision"
 }
-if ($releaseVersion -match '^(\d+\.\d+\.\d+)(-r[0-9]+)?$') {
-    $releaseCore = $Matches[1]
-} else {
-    throw "Invalid RELEASE_VERSION '$releaseVersion'. Use MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-rN."
-}
-if ($releaseCore -ne $rustVersion) {
-    throw "RELEASE_VERSION '$releaseVersion' must start with RUST_VERSION '$rustVersion'."
-}
-
-$revision = ''
-if ($releaseVersion -match '-r([0-9]+)$') {
-    $revision = "r$($Matches[1])"
-}
-
 $assetVersion = $releaseVersion
 $bundleRevision = 'none'
-if ($revision) {
-    $bundleRevision = $revision
+if ($Revision) {
+    $bundleRevision = $Revision
 }
 
 if ([string]::IsNullOrWhiteSpace($OutputDir)) {
@@ -222,7 +183,7 @@ foreach ($name in @('README.md', 'LICENSE', 'CHANGELOG.md')) {
     }
 }
 
-# Write the release metadata from versions.env. VERSION stays for compatibility
+# Write the release metadata from the release tag. VERSION stays for compatibility
 # with older installers; RUST_VERSION and RELEASE_VERSION are the current names.
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $stagedVersionPath = Join-Path $packageRoot 'VERSION'

@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param()
+param(
+    [string]$RustVersion = ''
+)
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
@@ -7,48 +9,11 @@ $ProgressPreference = 'SilentlyContinue'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 
-function Read-VersionFile {
-    param([string]$Path)
-
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw "Missing version file: $Path"
-    }
-
-    $known = @('RUST_VERSION', 'RELEASE_VERSION')
-    $values = @{}
-    foreach ($line in Get-Content -LiteralPath $Path) {
-        $text = ([string]$line).Trim()
-        if ([string]::IsNullOrEmpty($text) -or $text.StartsWith('#')) {
-            continue
-        }
-        $separator = $text.IndexOf('=')
-        if ($separator -le 0) {
-            throw "Invalid line in ${Path}: $line"
-        }
-        $key = $text.Substring(0, $separator).Trim()
-        $value = $text.Substring($separator + 1).Trim()
-        if ($known -notcontains $key) {
-            throw "Unknown key '$key' in $Path. Use RUST_VERSION or RELEASE_VERSION."
-        }
-        if ($values.ContainsKey($key)) {
-            throw "Duplicate key '$key' in $Path"
-        }
-        $values[$key] = $value
-    }
-
-    foreach ($key in $known) {
-        if (-not $values.ContainsKey($key)) {
-            throw "Missing $key in $Path"
-        }
-    }
-    return $values
+if ([string]::IsNullOrWhiteSpace($RustVersion)) {
+    throw "RustVersion is required. Pass the Rust version from the release tag."
 }
-
-$versions = Read-VersionFile -Path (Join-Path $repoRoot 'versions.env')
-$RustVersion = [string]$versions['RUST_VERSION']
-
 if ($RustVersion -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Invalid RUST_VERSION '$RustVersion'. Use MAJOR.MINOR.PATCH."
+    throw "Invalid Rust version '$RustVersion'. Use MAJOR.MINOR.PATCH."
 }
 $toolchain = "$RustVersion-x86_64-pc-windows-gnu"
 

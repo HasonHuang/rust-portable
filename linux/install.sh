@@ -219,41 +219,19 @@ else
     warn "cannot detect the glibc version; Rust needs glibc 2.17 or newer"
 fi
 
-read_versions_env() {
-    local key="$1"
-    local file="$BUNDLE_ROOT/versions.env"
-    [ -f "$file" ] || return 0
-    awk -F= -v key="$key" '
-        /^[[:space:]]*#/ { next }
-        /^[[:space:]]*$/ { next }
-        {
-            name = $1
-            gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
-            if (name == key) {
-                sub(/^[^=]*=/, "")
-                gsub(/^[[:space:]]+|[[:space:]]+$/, "")
-                print
-                exit
-            }
-        }
-    ' "$file"
-}
-
 if [ -f "$RUST_VERSION_FILE" ]; then
     RUST_VERSION="$(tr -d '[:space:]' < "$RUST_VERSION_FILE")"
 elif [ -f "$VERSION_FILE" ]; then
     RUST_VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
 else
-    RUST_VERSION="$(read_versions_env RUST_VERSION | tr -d '\r')"
-    [ -n "$RUST_VERSION" ] || die "missing file: $RUST_VERSION_FILE"
+    die "missing file: $RUST_VERSION_FILE"
 fi
 [[ "$RUST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid RUST_VERSION: $RUST_VERSION"
 
 if [ -f "$RELEASE_VERSION_FILE" ]; then
     RELEASE_VERSION="$(tr -d '[:space:]' < "$RELEASE_VERSION_FILE")"
 else
-    RELEASE_VERSION="$(read_versions_env RELEASE_VERSION | tr -d '\r')"
-    [ -n "$RELEASE_VERSION" ] || RELEASE_VERSION="$RUST_VERSION"
+    RELEASE_VERSION="$RUST_VERSION"
 fi
 [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$ ]] \
     || die "invalid RELEASE_VERSION: $RELEASE_VERSION"

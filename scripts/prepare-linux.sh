@@ -39,6 +39,7 @@ Usage: scripts/prepare-linux.sh [options]
 Download and verify the official Rust components for Linux.
 
 Options:
+  --version VERSION    Rust version. Required.
   --arch ARCH          Target architecture: x64 or arm64.
                        Default: the architecture of this machine.
   --dist-server URL    Rust distribution server.
@@ -51,6 +52,15 @@ EOF
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --version)
+            [ $# -ge 2 ] || die "--version needs a value"
+            RUST_VERSION="$2"
+            shift 2
+            ;;
+        --version=*)
+            RUST_VERSION="${1#*=}"
+            shift
+            ;;
         --dist-server)
             [ $# -ge 2 ] || die "--dist-server needs a value"
             DIST_SERVER="$2"
@@ -88,29 +98,8 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-read_version() {
-    local key="$1"
-    local file="$REPO_ROOT/versions.env"
-    [ -f "$file" ] || die "missing version file: $file"
-    awk -F= -v key="$key" '
-        /^[[:space:]]*#/ { next }
-        /^[[:space:]]*$/ { next }
-        {
-            name = $1
-            gsub(/^[[:space:]]+|[[:space:]]+$/, "", name)
-            if (name == key) {
-                sub(/^[^=]*=/, "")
-                gsub(/^[[:space:]]+|[[:space:]]+$/, "")
-                print
-                exit
-            }
-        }
-    ' "$file"
-}
-
-RUST_VERSION="$(read_version RUST_VERSION | tr -d '\r')"
-[ -n "$RUST_VERSION" ] || die "missing RUST_VERSION in versions.env"
-[[ "$RUST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid RUST_VERSION: $RUST_VERSION"
+[ -n "$RUST_VERSION" ] || die "--version is required"
+[[ "$RUST_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "invalid Rust version: $RUST_VERSION"
 
 if [ -z "$ARCH" ]; then
     case "$(uname -m)" in

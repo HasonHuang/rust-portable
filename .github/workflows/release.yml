@@ -1,9 +1,9 @@
 name: Release
 
-# Versions come from versions.env at the selected commit.
-# - Change versions.env and commit it.
-# - Run this workflow. It creates the tag v<RELEASE_VERSION> after the builds pass.
-# - Push an existing v<RELEASE_VERSION> tag only if you use the tag trigger.
+# The pushed tag is the version source.
+# - Push v<MAJOR.MINOR.PATCH> for a normal release.
+# - Push v<MAJOR.MINOR.PATCH>-r<N> for a packaging revision.
+# - Manual runs use the "tag" input.
 
 on:
   push:
@@ -11,6 +11,11 @@ on:
       - 'v*'
   workflow_dispatch:
     inputs:
+      tag:
+        description: 'Release tag, for example v1.100.1 or v1.100.1-r1. Required for manual runs.'
+        type: string
+        required: true
+        default: ''
       draft:
         description: 'Create the release as a draft instead of publishing it'
         type: boolean
@@ -23,10 +28,6 @@ on:
         description: 'Publish npm packages for an existing release tag; do not build or release'
         type: boolean
         default: false
-      npm_tag:
-        description: 'Existing release tag for npm_only, for example v1.100.0 or v1.100.0-r1'
-        type: string
-        default: ''
 
 permissions:
   contents: write
@@ -59,16 +60,16 @@ jobs:
         with:
           node-version: 24
 
-      - name: Read versions from versions.env
+      - name: Read the tag
         id: version
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
           INPUT_DRAFT: ${{ inputs.draft }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           INPUT_NPM_ONLY: ${{ inputs.npm_only }}
-          INPUT_NPM_TAG: ${{ inputs.npm_tag }}
         run: |
           set -euo pipefail
 
@@ -92,31 +93,27 @@ jobs:
             exit 1
           fi
 
+          if [ "$EVENT_NAME" = "push" ]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="$(printf '%s' "${INPUT_TAG:-}" | tr -d '[:space:]')"
+            if [ -z "$tag" ]; then
+              echo "tag is required for manual runs." >&2
+              exit 1
+            fi
+          fi
+
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$ ]]; then
+            echo "tag must look like v1.100.1 or v1.100.1-r1." >&2
+            exit 1
+          fi
+
+          eval "$(node scripts/version.mjs --tag "$tag" --env)"
+
           if [ "$npm_only" = "true" ]; then
-            tag="$(printf '%s' "${INPUT_NPM_TAG:-}" | tr -d '[:space:]')"
-            if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-r[0-9]+)?$ ]]; then
-              echo "npm_tag must look like v1.100.0 or v1.100.0-r1." >&2
-              exit 1
-            fi
             git fetch --tags --force --quiet origin
-            if ! git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
-              echo "Tag $tag does not exist." >&2
-              exit 1
-            fi
-
-            # Tags made before versions.env existed contain a VERSION file.
-            if git cat-file -e "$tag:versions.env" 2>/dev/null; then
-              git show "$tag:versions.env" > "$RUNNER_TEMP/versions.env"
-            else
-              legacy_rust="$(git show "$tag:VERSION" | tr -d '[:space:]')"
-              legacy_release="${tag#v}"
-              printf 'RUST_VERSION=%s\nRELEASE_VERSION=%s\n' \
-                "$legacy_rust" "$legacy_release" > "$RUNNER_TEMP/versions.env"
-            fi
-
-            eval "$(node scripts/version.mjs --file "$RUNNER_TEMP/versions.env" --env)"
-            if [ "$tag" != "$TAG" ]; then
-              echo "Tag $tag contains versions.env for $TAG." >&2
+            if ! git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null; then
+              echo "Tag $TAG does not exist." >&2
               exit 1
             fi
 
@@ -130,24 +127,16 @@ jobs:
               echo "dry_run=false"
               echo "npm_only=true"
             } >> "$GITHUB_OUTPUT"
-            echo "npm_only mode: publish npm packages for existing tag **$tag**." >> "$GITHUB_STEP_SUMMARY"
+            echo "npm_only mode: publish npm packages for existing tag **$TAG**." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
-          eval "$(node scripts/version.mjs --env)"
-
-          if [ "$EVENT_NAME" = "push" ]; then
-            if [ "$GITHUB_REF_NAME" != "$TAG" ]; then
-              echo "Tag $GITHUB_REF_NAME does not match versions.env ($TAG)." >&2
-              exit 1
-            fi
-          elif [ "$dry_run" != "true" ]; then
+          if [ "$dry_run" != "true" ]; then
             if gh release view "$TAG" --json isDraft --jq .isDraft >/dev/null 2>&1; then
               existing_draft="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
               if [ "$existing_draft" != "true" ]; then
                 echo "Release $TAG already exists and is published." >&2
-                echo "Set a new RELEASE_VERSION in versions.env." >&2
-                echo "To test without releasing, run with dry_run=true." >&2
+                echo "Use a new revision tag, for example ${TAG}-r1." >&2
                 exit 1
               fi
               draft_commit="$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}" || true)"
@@ -157,9 +146,10 @@ jobs:
                 exit 1
               fi
               echo "A draft release for $TAG already exists and will be reused."
-            elif git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1; then
+            elif [ "$EVENT_NAME" = "workflow_dispatch" ] \
+              && git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1; then
               echo "Tag $TAG already exists but has no release." >&2
-              echo "Set a new RELEASE_VERSION in versions.env." >&2
+              echo "Delete the tag, or use a new revision tag." >&2
               exit 1
             fi
           fi
@@ -214,11 +204,11 @@ jobs:
 
       - name: Prepare Windows toolchain (Rust ${{ needs.resolve.outputs.rust_version }})
         shell: pwsh
-        run: ./scripts/prepare-windows.ps1
+        run: ./scripts/prepare-windows.ps1 -RustVersion "${{ needs.resolve.outputs.rust_version }}"
 
       - name: Build package
         shell: pwsh
-        run: ./scripts/build-windows.ps1
+        run: ./scripts/build-windows.ps1 -Version "${{ needs.resolve.outputs.rust_version }}" -Revision "${{ needs.resolve.outputs.revision }}"
 
       - name: Write build summary
         shell: pwsh
@@ -281,11 +271,11 @@ jobs:
 
       - name: Prepare Linux components (Rust ${{ needs.resolve.outputs.rust_version }}, ${{ matrix.arch }})
         shell: bash
-        run: bash scripts/prepare-linux.sh --arch "${{ matrix.arch }}"
+        run: bash scripts/prepare-linux.sh --version "${{ needs.resolve.outputs.rust_version }}" --arch "${{ matrix.arch }}"
 
       - name: Build installer
         shell: bash
-        run: bash scripts/build-linux.sh --arch "${{ matrix.arch }}"
+        run: bash scripts/build-linux.sh --version "${{ needs.resolve.outputs.rust_version }}" --revision "${{ needs.resolve.outputs.revision }}" --arch "${{ matrix.arch }}"
 
       - name: Test the installer offline
         shell: bash
@@ -386,7 +376,7 @@ jobs:
             target_args=()
             if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
               if git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1; then
-                echo "Tag $TAG already exists. Set a new RELEASE_VERSION." >&2
+                echo "Tag $TAG already exists. Use a new revision tag." >&2
                 exit 1
               fi
               target_args=(--target "$GITHUB_SHA")
@@ -466,22 +456,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Use the release versions for npm_only
-        if: needs.resolve.outputs.npm_only == 'true'
-        env:
-          TAG: ${{ needs.resolve.outputs.tag }}
-        run: |
-          set -euo pipefail
-          git fetch --tags --force --quiet origin
-          if git cat-file -e "$TAG:versions.env" 2>/dev/null; then
-            git show "$TAG:versions.env" > versions.env
-          else
-            legacy_rust="$(git show "$TAG:VERSION" | tr -d '[:space:]')"
-            release="${TAG#v}"
-            printf 'RUST_VERSION=%s\nRELEASE_VERSION=%s\n' \
-              "$legacy_rust" "$release" > versions.env
-          fi
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -531,7 +505,8 @@ jobs:
       - name: Build npm packages
         env:
           NPM_SCOPE: ${{ vars.NPM_SCOPE || 'ihason' }}
-        run: node scripts/npm/build.mjs
+          RELEASE_VERSION: ${{ needs.resolve.outputs.release_version }}
+        run: node scripts/npm/build.mjs --release-version "$RELEASE_VERSION"
 
       - name: Publish npm packages with trusted publishing
         env:

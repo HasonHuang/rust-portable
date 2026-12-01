@@ -1,11 +1,12 @@
 # Changelog
 
-## 1.100.1 - 2026-11-30
+## 1.100.1 - 2026-12-01
 
 - 升级 Rust 到 1.100.1。
-- 版本设置改为 `versions.env`。`RUST_VERSION` 是 Rust 工具链版本，`RELEASE_VERSION` 是发布版本。
-- 工作流直接读取 `versions.env`。删除 `revision` 输入和标签版本解析。
-- 构建脚本不再接收版本参数。脚本只读取 `versions.env`。
+- 版本由 Git 标签决定。推送 `v<MAJOR.MINOR.PATCH>` 或 `v<MAJOR.MINOR.PATCH>-r<N>` 触发 Release 工作流。
+- 工作流从标签解析 Rust 版本、发布版本和修订号。
+- 手动运行使用 `tag` 输入。删除 `npm_tag` 输入。
+- 构建脚本接收版本参数。工作流传递标签中的版本。
 - 包内新增 `RUST_VERSION` 和 `RELEASE_VERSION`。保留 `VERSION` 以兼容旧安装器。
 - 安装器和自检脚本同时显示发布版本和 Rust 版本。重新安装时按发布版本比较。
 - npm 修订版自动追加 `r<N>` dist-tag。

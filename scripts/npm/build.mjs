@@ -8,19 +8,19 @@
 // archive. The entry package contains the `rust-portable` CLI.
 //
 // Usage:
-//   node scripts/npm/build.mjs
-//   node scripts/npm/build.mjs --platform linux-arm64
-//   NPM_SCOPE=ihason node scripts/npm/build.mjs
-//   NPM_SCOPE=ihason NPM_CHUNK_MB=50 node scripts/npm/build.mjs
+//   node scripts/npm/build.mjs --release-version 1.100.1
+//   node scripts/npm/build.mjs --release-version 1.100.1-r1
+//   node scripts/npm/build.mjs --release-version 1.100.1 --platform linux-arm64
+//   NPM_SCOPE=ihason node scripts/npm/build.mjs --release-version 1.100.1
+//   NPM_SCOPE=ihason NPM_CHUNK_MB=50 node scripts/npm/build.mjs --release-version 1.100.1
 //
-// The version comes from versions.env in the repository root.
 // Output: build/npm/
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { readVersions } from '../version.mjs';
+import { parseTag } from '../version.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BUFFER_SIZE = 1024 * 1024;
@@ -94,6 +94,7 @@ function sha256File(file) {
 
 function parseArgs() {
   const result = {
+    releaseVersion: '',
     platforms: [],
     distDir: path.join(REPO, 'dist'),
     outputDir: path.join(REPO, 'build', 'npm'),
@@ -102,7 +103,13 @@ function parseArgs() {
 
   for (let index = 2; index < process.argv.length; index += 1) {
     const arg = process.argv[index];
-    if (arg === '--platform') {
+    if (arg === '--release-version') {
+      if (index + 1 >= process.argv.length) fail('--release-version needs a value');
+      result.releaseVersion = process.argv[index + 1];
+      index += 1;
+    } else if (arg.startsWith('--release-version=')) {
+      result.releaseVersion = arg.slice('--release-version='.length);
+    } else if (arg === '--platform') {
       if (index + 1 >= process.argv.length) fail('--platform needs a value');
       result.platforms.push(process.argv[index + 1]);
       index += 1;
@@ -130,14 +137,14 @@ function parseArgs() {
       console.log(`Usage: node scripts/npm/build.mjs [options]
 
 Options:
+  --release-version V  Release version, for example 1.100.1 or 1.100.1-r1.
+                       Required.
   --platform KEY       Build one platform: win32-x64, linux-x64, linux-arm64.
                        Repeat to build more than one. Default: all platforms.
   --dist-dir DIR       Release asset directory. Default: dist
   --output-dir DIR     Output directory. Default: build/npm
   --chunk-mb N         Chunk size in MiB. Default: 100 (or NPM_CHUNK_MB).
   -h, --help           Show this help.
-
-The version comes from versions.env in the repository root.
 
 Required release assets in the asset directory:
   rust-portable-v<RELEASE_VERSION>-windows-x64.zip
@@ -178,9 +185,14 @@ Checksums:
 const options = parseArgs();
 const CHUNK_SIZE = options.chunkMiB * 1024 * 1024;
 
+const releaseInput = options.releaseVersion.trim().replace(/^v/, '');
+if (!releaseInput) {
+  fail('--release-version is required.');
+}
+
 let versions;
 try {
-  versions = readVersions(path.join(REPO, 'versions.env'));
+  versions = parseTag(`v${releaseInput}`);
 } catch (error) {
   fail(error.message);
 }
