@@ -70,7 +70,7 @@ npm 根据 `os` 和 `cpu` 只安装当前平台包。
 - Windows 10 1803 或更新版本，或 Windows 11。
 - x64 架构。
 - `%SystemRoot%\System32\tar.exe` 存在。
-- 安装目录可以包含空格，例如 `D:\Program Files\rust-portable`。
+- 安装目录可以包含空格，例如 `D:\Program Files\rust-portable`。含空格的路径需要 Windows 8.3 短路径。
 
 ### 3.3 Linux
 
@@ -372,6 +372,10 @@ Windows 支持包含空格的安装目录，例如：
 ```powershell
 npx @ihason/rust-portable setup --dir "D:\Program Files\rust-portable"
 ```
+
+安装脚本使用 8.3 短路径，例如 `D:\PROGRA~1\rust-portable`。
+短路径不含空格，因此 `cargo build` 可以正常调用链接器。
+如果卷禁用了 8.3 短路径，`configure-env.bat` 报错。此时请改用不含空格的安装目录。
 
 Linux 安装前缀不能包含空格。
 

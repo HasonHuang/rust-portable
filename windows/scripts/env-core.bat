@@ -20,9 +20,20 @@ exit /b 2
 for %%I in ("%~dp0..") do set "WINDOWS_DIR=%%~fI"
 for %%I in ("%~dp0..\..") do set "ROOT=%%~fI"
 
-set "CARGO_HOME=%WINDOWS_DIR%\cargo"
-set "RUSTUP_HOME=%WINDOWS_DIR%\rustup"
-set "MINGW_HOME=%WINDOWS_DIR%\toolchain\mingw64"
+rem WinLibs GCC cannot call the linker when the path contains spaces.
+rem Use the Windows 8.3 short path for the toolchain directories.
+set "WINDOWS_ENV_DIR=%WINDOWS_DIR%"
+if "%WINDOWS_DIR%"=="%WINDOWS_DIR: =%" goto :short_path_ready
+for %%I in ("%WINDOWS_DIR%") do set "WINDOWS_ENV_DIR=%%~sI"
+:short_path_ready
+if "%WINDOWS_ENV_DIR%"=="%WINDOWS_ENV_DIR: =%" goto :short_path_ok
+set "WINDOWS_ENV_DIR=%WINDOWS_DIR%"
+if /I "%MODE%"=="configure" goto :error_spaces
+:short_path_ok
+
+set "CARGO_HOME=%WINDOWS_ENV_DIR%\cargo"
+set "RUSTUP_HOME=%WINDOWS_ENV_DIR%\rustup"
+set "MINGW_HOME=%WINDOWS_ENV_DIR%\toolchain\mingw64"
 set "CARGO_BIN=%CARGO_HOME%\bin"
 set "MINGW_BIN=%MINGW_HOME%\bin"
 set "SHARED_DIR=%ROOT%\shared"
@@ -59,6 +70,8 @@ set "OLD_MARKER=%ENV_VALUE%"
 
 set "REMOVE_LIST="%CARGO_BIN%" "%MINGW_BIN%" "%ROOT%\cargo\bin" "%ROOT%\toolchain\mingw64\bin""
 if defined OLD_MARKER set "REMOVE_LIST=%REMOVE_LIST% "%OLD_MARKER%\cargo\bin" "%OLD_MARKER%\toolchain\mingw64\bin" "%OLD_MARKER%\windows\cargo\bin" "%OLD_MARKER%\windows\toolchain\mingw64\bin""
+set "REMOVE_LIST=%REMOVE_LIST% "%WINDOWS_DIR%\cargo\bin" "%WINDOWS_DIR%\toolchain\mingw64\bin""
+if /I not "%WINDOWS_ENV_DIR%"=="%WINDOWS_DIR%" set "REMOVE_LIST=%REMOVE_LIST% "%WINDOWS_ENV_DIR%\cargo\bin" "%WINDOWS_ENV_DIR%\toolchain\mingw64\bin""
 
 rem Read the current user PATH. Quotes are not valid inside Windows paths.
 set "ENV_NAME=Path"
@@ -162,17 +175,17 @@ if errorlevel 1 goto :error_write
 set "REMOVED_VARS="
 
 set "ENV_NAME=CARGO_HOME"
-set "EXPECTED="%ROOT%\windows\cargo" "%ROOT%\cargo""
+set "EXPECTED="%ROOT%\windows\cargo" "%ROOT%\cargo" "%WINDOWS_DIR%\cargo" "%WINDOWS_ENV_DIR%\cargo""
 if defined OLD_MARKER set "EXPECTED=%EXPECTED% "%OLD_MARKER%\windows\cargo" "%OLD_MARKER%\cargo""
 call :remove_var
 
 set "ENV_NAME=RUSTUP_HOME"
-set "EXPECTED="%ROOT%\windows\rustup" "%ROOT%\rustup""
+set "EXPECTED="%ROOT%\windows\rustup" "%ROOT%\rustup" "%WINDOWS_DIR%\rustup" "%WINDOWS_ENV_DIR%\rustup""
 if defined OLD_MARKER set "EXPECTED=%EXPECTED% "%OLD_MARKER%\windows\rustup" "%OLD_MARKER%\rustup""
 call :remove_var
 
 set "ENV_NAME=MINGW_HOME"
-set "EXPECTED="%ROOT%\windows\toolchain\mingw64" "%ROOT%\toolchain\mingw64""
+set "EXPECTED="%ROOT%\windows\toolchain\mingw64" "%ROOT%\toolchain\mingw64" "%WINDOWS_DIR%\toolchain\mingw64" "%WINDOWS_ENV_DIR%\toolchain\mingw64""
 if defined OLD_MARKER set "EXPECTED=%EXPECTED% "%OLD_MARKER%\windows\toolchain\mingw64" "%OLD_MARKER%\toolchain\mingw64""
 call :remove_var
 
@@ -197,6 +210,13 @@ if defined KEPT_PATH echo   User PATH now: "%KEPT_PATH%"
 if not defined KEPT_PATH echo   The user Path value is now empty.
 echo   PATH entries for this package were removed.
 exit /b 0
+
+:error_spaces
+echo [rust-portable] ERROR: the package path contains spaces.
+echo [rust-portable] Windows 8.3 short paths are not available on this volume.
+echo [rust-portable] Move the package to a path without spaces, for example D:\rust-portable.
+echo [rust-portable] Current path: "%ROOT%"
+exit /b 1
 
 :error_incomplete
 echo [rust-portable] ERROR: the portable package is incomplete.
@@ -249,6 +269,7 @@ echo     CARGO_HOME          = "%CARGO_HOME%"
 echo     RUSTUP_HOME         = "%RUSTUP_HOME%"
 echo     MINGW_HOME          = "%MINGW_HOME%"
 echo     RUST_PORTABLE_HOME  = "%ROOT%"
+if /I not "%WINDOWS_ENV_DIR%"=="%WINDOWS_DIR%" echo     Short path alias    = "%WINDOWS_ENV_DIR%"
 echo     PATH                = "%NEW_PATH%"
 exit /b 0
 

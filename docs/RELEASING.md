@@ -99,7 +99,8 @@ dist\rust-portable-v1.100.1-r1-windows-x64.zip
 3. 写入 `VERSION`、`RUST_VERSION`、`RELEASE_VERSION` 和 `BUILD-INFO.txt`。
 4. 校验打包的 `rustc --version` 等于 `-Version`。
 5. 运行 `windows\doctor.bat --no-pause`。
-6. 生成 ZIP 和 SHA256。
+6. 把结果复制到含空格目录，运行 `env.bat`、`cargo build` 和 `doctor.bat`。
+7. 生成 ZIP 和 SHA256。
 
 `-Version` 必填。`-Revision` 可选。
 版本来自发布标签，例如标签 `v1.100.1-r1` 对应 `-Version 1.100.1 -Revision r1`。
@@ -117,6 +118,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -V
 ```
 
 正式发布不要使用 `-SkipDoctor`。
+
+跳过含空格路径自检（只用于本地快速构建）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -Version 1.100.1 -SkipSpaceCheck
+```
+
+正式发布不要使用 `-SkipSpaceCheck`。
 
 #### 从零准备 Windows 工具链
 
@@ -284,16 +293,22 @@ Linux 包不使用 rustup。
 1. 在一个新目录解压 ZIP。
 2. 确认顶层目录是 `rust-portable/`。
 3. 确认目录中没有 `dist/`、`.git/`、`target/`、Cargo 缓存。
-4. 双击 `windows\configure-env.bat`。
-5. 重新打开终端。
-6. 运行 `windows\doctor.bat`。
-7. 运行示例：
+4. 再解压一份到含空格目录，例如 `D:\Program Files\rust-portable`。
+5. 在含空格目录运行 `windows\configure-env.bat`。确认输出包含 8.3 短路径。
+6. 重新打开终端。运行 `windows\doctor.bat`。
+7. 在含空格目录运行示例构建：
+
+```bat
+cargo build --manifest-path shared\examples\hello\Cargo.toml
+```
+
+8. 运行示例：
 
 ```bat
 cargo run --manifest-path shared\examples\hello\Cargo.toml
 ```
 
-8. 校验 SHA256：
+9. 校验 SHA256：
 
 ```bat
 certutil -hashfile rust-portable-v1.100.0-windows-x64.zip SHA256

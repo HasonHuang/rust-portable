@@ -2,6 +2,26 @@
 # Usage (dot-source it):  . .\windows\env.ps1
 # Or from any directory: . "D:\rust-portable\windows\env.ps1"
 
+function Get-PortableShortPath {
+    param([string]$Path)
+
+    if (-not ('RustPortable.NativeMethods' -as [type])) {
+        Add-Type -Namespace RustPortable -Name NativeMethods -MemberDefinition @'
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern uint GetShortPathNameW(string lpszLongPath, System.Text.StringBuilder lpszShortPath, uint cchBuffer);
+'@
+    }
+
+    $buffer = New-Object -TypeName System.Text.StringBuilder -ArgumentList 260
+    $length = [RustPortable.NativeMethods]::GetShortPathNameW($Path, $buffer, $buffer.Capacity)
+    if ($length -gt $buffer.Capacity) {
+        $buffer = New-Object -TypeName System.Text.StringBuilder -ArgumentList ([int]$length + 1)
+        $length = [RustPortable.NativeMethods]::GetShortPathNameW($Path, $buffer, $buffer.Capacity)
+    }
+    if ($length -gt 0) { return $buffer.ToString() }
+    return $Path
+}
+
 $windowsDir = $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($windowsDir)) {
     throw "env.ps1 must be run from a file (do not paste its contents)."
@@ -9,9 +29,19 @@ if ([string]::IsNullOrWhiteSpace($windowsDir)) {
 
 $packageRoot = Split-Path -Parent $windowsDir
 
-$cargoHome = Join-Path $windowsDir 'cargo'
-$rustupHome = Join-Path $windowsDir 'rustup'
-$mingwHome = Join-Path $windowsDir 'toolchain\mingw64'
+# WinLibs GCC cannot call the linker when its path contains spaces.
+# Use the Windows 8.3 short path for the toolchain directories.
+$toolchainWindowsDir = $windowsDir
+if ($windowsDir -match ' ') {
+    $toolchainWindowsDir = Get-PortableShortPath $windowsDir
+    if ($toolchainWindowsDir -match ' ') {
+        throw "The package path contains spaces, and Windows 8.3 short paths are not available. Move the package to a path without spaces, for example D:\rust-portable. Current path: $packageRoot"
+    }
+}
+
+$cargoHome = Join-Path $toolchainWindowsDir 'cargo'
+$rustupHome = Join-Path $toolchainWindowsDir 'rustup'
+$mingwHome = Join-Path $toolchainWindowsDir 'toolchain\mingw64'
 $cargoBin = Join-Path $cargoHome 'bin'
 $mingwBin = Join-Path $mingwHome 'bin'
 $sharedDir = Join-Path $packageRoot 'shared'

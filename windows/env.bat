@@ -6,9 +6,23 @@ set "RUST_PORTABLE_WINDOWS_DIR=%~dp0"
 if "%RUST_PORTABLE_WINDOWS_DIR:~-1%"=="\" set "RUST_PORTABLE_WINDOWS_DIR=%RUST_PORTABLE_WINDOWS_DIR:~0,-1%"
 for %%I in ("%RUST_PORTABLE_WINDOWS_DIR%\..") do set "RUST_PORTABLE_HOME=%%~fI"
 
-set "CARGO_HOME=%RUST_PORTABLE_WINDOWS_DIR%\cargo"
-set "RUSTUP_HOME=%RUST_PORTABLE_WINDOWS_DIR%\rustup"
-set "MINGW_HOME=%RUST_PORTABLE_WINDOWS_DIR%\toolchain\mingw64"
+rem WinLibs GCC cannot call the linker when its path contains spaces.
+rem Use the Windows 8.3 short path for the toolchain directories.
+set "RUST_PORTABLE_WINDOWS_ENV_DIR=%RUST_PORTABLE_WINDOWS_DIR%"
+if "%RUST_PORTABLE_WINDOWS_DIR%"=="%RUST_PORTABLE_WINDOWS_DIR: =%" goto :short_path_ready
+for %%I in ("%RUST_PORTABLE_WINDOWS_DIR%") do set "RUST_PORTABLE_WINDOWS_ENV_DIR=%%~sI"
+:short_path_ready
+if "%RUST_PORTABLE_WINDOWS_ENV_DIR%"=="%RUST_PORTABLE_WINDOWS_ENV_DIR: =%" goto :short_path_ok
+echo [rust-portable] ERROR: the package path contains spaces.
+echo [rust-portable] Windows 8.3 short paths are not available on this volume.
+echo [rust-portable] Move the package to a path without spaces, for example D:\rust-portable.
+echo [rust-portable] Current path: "%RUST_PORTABLE_HOME%"
+exit /b 1
+:short_path_ok
+
+set "CARGO_HOME=%RUST_PORTABLE_WINDOWS_ENV_DIR%\cargo"
+set "RUSTUP_HOME=%RUST_PORTABLE_WINDOWS_ENV_DIR%\rustup"
+set "MINGW_HOME=%RUST_PORTABLE_WINDOWS_ENV_DIR%\toolchain\mingw64"
 set "RUST_PORTABLE_SHARED=%RUST_PORTABLE_HOME%\shared"
 
 rem Avoid growing PATH when this file is called repeatedly in one shell.

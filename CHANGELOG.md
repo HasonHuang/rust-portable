@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.100.1-r1 - 2026-12-03
+
+- 修复 Windows 含空格安装路径下的 `cargo build` 失败。
+- Windows 环境脚本使用 8.3 短路径设置 `CARGO_HOME`、`RUSTUP_HOME`、`MINGW_HOME` 和 PATH。
+- 如果卷禁用了 8.3 短路径，`configure-env.bat` 报错，并提示改用不含空格的路径。
+- `scripts/build-windows.ps1` 新增含空格路径自检。自检默认运行，失败时停止发布。本地快速构建可以使用 `-SkipSpaceCheck`。
+- 更新 README 和 RELEASING 文档。
+
 ## 1.100.1 - 2026-12-01
 
 - 升级 Rust 到 1.100.1。

@@ -4,6 +4,7 @@ param(
     [string]$Revision = '',
     [string]$OutputDir = '',
     [switch]$SkipDoctor,
+    [switch]$SkipSpaceCheck,
     [switch]$KeepStaging
 )
 
@@ -72,6 +73,135 @@ function Get-ToolVersion {
     }
     finally {
         $ErrorActionPreference = $previousPreference
+    }
+}
+
+function Get-ShortPathName {
+    param([string]$Path)
+
+    if (-not ('RustPortable.NativeMethods' -as [type])) {
+        Add-Type -Namespace RustPortable -Name NativeMethods -MemberDefinition @'
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern uint GetShortPathNameW(string lpszLongPath, System.Text.StringBuilder lpszShortPath, uint cchBuffer);
+'@
+    }
+
+    $buffer = New-Object -TypeName System.Text.StringBuilder -ArgumentList 260
+    $length = [RustPortable.NativeMethods]::GetShortPathNameW($Path, $buffer, $buffer.Capacity)
+    if ($length -gt $buffer.Capacity) {
+        $buffer = New-Object -TypeName System.Text.StringBuilder -ArgumentList ([int]$length + 1)
+        $length = [RustPortable.NativeMethods]::GetShortPathNameW($Path, $buffer, $buffer.Capacity)
+    }
+    if ($length -gt 0) { return $buffer.ToString() }
+    return $Path
+}
+
+function Invoke-CmdScript {
+    param(
+        [string]$ScriptPath,
+        [string[]]$ScriptArguments = @()
+    )
+
+    $cmd = Join-Path $env:SystemRoot 'System32\cmd.exe'
+    $argument = '""' + $ScriptPath + '""'
+    if ($ScriptArguments.Count -gt 0) {
+        $argument = $argument + ' ' + ($ScriptArguments -join ' ')
+    }
+    $process = Start-Process -FilePath $cmd -ArgumentList @('/d', '/c', $argument) -NoNewWindow -Wait -PassThru
+    return $process.ExitCode
+}
+
+function Test-WindowsSpacePath {
+    param([string]$PackageRoot)
+
+    $spacePackage = Join-Path $env:ProgramFiles 'rp-space'
+    $checkScript = Join-Path $spacePackage 'check.cmd'
+
+    Remove-Item -LiteralPath $spacePackage -Recurse -Force -ErrorAction SilentlyContinue
+    try {
+        New-Item -ItemType Directory -Path $spacePackage -Force | Out-Null
+    }
+    catch {
+        throw "Cannot create the space-path self-check directory '$spacePackage'. Run from an elevated shell or pass -SkipSpaceCheck. $($_.Exception.Message)"
+    }
+
+    try {
+        Copy-Tree -Source $PackageRoot -Destination $spacePackage
+
+        $shortWindows = Get-ShortPathName (Join-Path $spacePackage 'windows')
+        if ($shortWindows -match ' ') {
+            throw "The space-path self-check needs Windows 8.3 short names, but the short path still contains spaces: $shortWindows"
+        }
+
+        $lines = @(
+            '@echo off',
+            'setlocal',
+            'call "%~dp0windows\env.bat"',
+            'if errorlevel 1 exit /b 1',
+            '',
+            'if not "%CARGO_HOME%"=="%CARGO_HOME: =%" goto :space_error',
+            'if not "%RUSTUP_HOME%"=="%RUSTUP_HOME: =%" goto :space_error',
+            'if not "%MINGW_HOME%"=="%MINGW_HOME: =%" goto :space_error',
+            '',
+            'echo [check] CARGO_HOME = %CARGO_HOME%',
+            'echo [check] RUSTUP_HOME = %RUSTUP_HOME%',
+            'echo [check] MINGW_HOME = %MINGW_HOME%',
+            '',
+            'where rustc',
+            '',
+            'rustc --version || exit /b 1',
+            'cargo --version || exit /b 1',
+            'gcc --version || exit /b 1',
+            '',
+            'cargo build --manifest-path "%~dp0shared\examples\hello\Cargo.toml" --target-dir "%~dp0target-check"',
+            'if errorlevel 1 exit /b 1',
+            '',
+            '"%~dp0target-check\debug\hello.exe" > "%~dp0hello.out"',
+            'if errorlevel 1 exit /b 1',
+            'findstr /c:"Hello from the portable Rust environment" "%~dp0hello.out" >nul',
+            'if errorlevel 1 exit /b 1',
+            '',
+            'call "%~dp0windows\doctor.bat" --no-pause',
+            'if errorlevel 1 exit /b 1',
+            'exit /b 0',
+            '',
+            ':space_error',
+            'echo [check] ERROR: an environment variable still contains spaces.',
+            'exit /b 1'
+        )
+        [System.IO.File]::WriteAllLines($checkScript, $lines, (New-Object System.Text.ASCIIEncoding))
+
+        $exitCode = Invoke-CmdScript -ScriptPath $checkScript
+        if ($exitCode -ne 0) {
+            throw "The space-path self-check failed with exit code $exitCode"
+        }
+
+        $configure = Join-Path $spacePackage 'windows\configure-env.bat'
+        $remove = Join-Path $spacePackage 'windows\remove-env.bat'
+        try {
+            $exitCode = Invoke-CmdScript -ScriptPath $configure -ScriptArguments @('--no-pause')
+            if ($exitCode -ne 0) {
+                throw "configure-env.bat failed with exit code $exitCode"
+            }
+            foreach ($name in @('CARGO_HOME', 'RUSTUP_HOME', 'MINGW_HOME')) {
+                $value = [string](Get-ItemPropertyValue -Path 'HKCU:\Environment' -Name $name -ErrorAction SilentlyContinue)
+                if ([string]::IsNullOrWhiteSpace($value)) {
+                    throw "configure-env.bat did not write $name"
+                }
+                if ($value -match ' ') {
+                    throw "configure-env.bat wrote spaces in ${name}: $value"
+                }
+            }
+        }
+        finally {
+            $exitCode = Invoke-CmdScript -ScriptPath $remove -ScriptArguments @('--no-pause')
+            if ($exitCode -ne 0) {
+                Write-Warning "remove-env.bat failed with exit code $exitCode"
+            }
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $spacePackage -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
 
@@ -257,6 +387,11 @@ if (-not $SkipDoctor) {
     if ($LASTEXITCODE -ne 0) {
         throw "doctor.bat failed with exit code $LASTEXITCODE"
     }
+}
+
+if (-not $SkipSpaceCheck) {
+    Write-Step 'Checking a package path with spaces'
+    Test-WindowsSpacePath -PackageRoot $packageRoot
 }
 
 Write-Step 'Creating the ZIP archive'
