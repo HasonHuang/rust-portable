@@ -29,13 +29,14 @@ if ([string]::IsNullOrWhiteSpace($windowsDir)) {
 
 $packageRoot = Split-Path -Parent $windowsDir
 
-# WinLibs GCC cannot call the linker when its path contains spaces.
-# Use the Windows 8.3 short path for the toolchain directories.
+# Prefer the Windows 8.3 short path. WinLibs GCC still uses its long
+# installation path for optional files, so a path without spaces is safest.
 $toolchainWindowsDir = $windowsDir
-if ($windowsDir -match ' ') {
+if (-not $env:RUST_PORTABLE_DISABLE_SHORT_PATH -and $windowsDir -match ' ') {
     $toolchainWindowsDir = Get-PortableShortPath $windowsDir
     if ($toolchainWindowsDir -match ' ') {
-        throw "The package path contains spaces, and Windows 8.3 short paths are not available. Move the package to a path without spaces, for example D:\rust-portable. Current path: $packageRoot"
+        Write-Warning "The package path contains spaces, and Windows 8.3 short paths are not available. The toolchain uses the normal path. Use a path without spaces, for example D:\rust-portable."
+        $toolchainWindowsDir = $windowsDir
     }
 }
 

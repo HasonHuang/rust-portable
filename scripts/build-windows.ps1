@@ -114,15 +114,20 @@ function Invoke-CmdScript {
 function Test-WindowsSpacePath {
     param([string]$PackageRoot)
 
-    $spacePackage = Join-Path $env:ProgramFiles 'rp-space'
+    # Use a fresh directory on the system drive. System directories such as
+    # Program Files can be created before 8.3 name creation is disabled, so
+    # they do not always have a short name. A fresh directory gets one when
+    # the volume creates 8.3 names.
+    $spacePackage = Join-Path $env:SystemDrive 'rp space check'
     $checkScript = Join-Path $spacePackage 'check.cmd'
+    Write-Host "[build] Space-path self-check directory: $spacePackage"
 
     Remove-Item -LiteralPath $spacePackage -Recurse -Force -ErrorAction SilentlyContinue
     try {
         New-Item -ItemType Directory -Path $spacePackage -Force | Out-Null
     }
     catch {
-        throw "Cannot create the space-path self-check directory '$spacePackage'. Run from an elevated shell or pass -SkipSpaceCheck. $($_.Exception.Message)"
+        throw "Cannot create the space-path self-check directory '$spacePackage'. Pass -SkipSpaceCheck to skip this check. $($_.Exception.Message)"
     }
 
     try {
@@ -130,7 +135,19 @@ function Test-WindowsSpacePath {
 
         $shortWindows = Get-ShortPathName (Join-Path $spacePackage 'windows')
         if ($shortWindows -match ' ') {
-            throw "The space-path self-check needs Windows 8.3 short names, but the short path still contains spaces: $shortWindows"
+            # Some hosted and hardened systems keep 8.3 creation disabled even
+            # after the workflow enables it. Assign a short name to the test
+            # directory so the scripts are still exercised on a space path.
+            $fsutil = Join-Path $env:SystemRoot 'System32\fsutil.exe'
+            & $fsutil file setshortname $spacePackage 'RPSPAC~1' | Out-Null
+            $fsutilExitCode = $LASTEXITCODE
+            $shortWindows = Get-ShortPathName (Join-Path $spacePackage 'windows')
+            if ($shortWindows -match ' ') {
+                Write-Warning "Windows 8.3 short paths are not available on $env:SystemDrive (fsutil exit code $fsutilExitCode). The self-check uses the normal path."
+            }
+        }
+        if ($shortWindows -notmatch ' ') {
+            Write-Host "[build] Short path for the self-check: $shortWindows"
         }
 
         $lines = @(
@@ -139,9 +156,7 @@ function Test-WindowsSpacePath {
             'call "%~dp0windows\env.bat"',
             'if errorlevel 1 exit /b 1',
             '',
-            'if not "%CARGO_HOME%"=="%CARGO_HOME: =%" goto :space_error',
-            'if not "%RUSTUP_HOME%"=="%RUSTUP_HOME: =%" goto :space_error',
-            'if not "%MINGW_HOME%"=="%MINGW_HOME: =%" goto :space_error',
+            'if not "%CARGO_HOME%"=="%CARGO_HOME: =%" echo [check] CARGO_HOME uses the normal path (8.3 short paths not used).',
             '',
             'echo [check] CARGO_HOME = %CARGO_HOME%',
             'echo [check] RUSTUP_HOME = %RUSTUP_HOME%',
@@ -163,19 +178,37 @@ function Test-WindowsSpacePath {
             '',
             'call "%~dp0windows\doctor.bat" --no-pause',
             'if errorlevel 1 exit /b 1',
-            'exit /b 0',
-            '',
-            ':space_error',
-            'echo [check] ERROR: an environment variable still contains spaces.',
-            'exit /b 1'
+            'exit /b 0'
         )
         [System.IO.File]::WriteAllLines($checkScript, $lines, (New-Object System.Text.ASCIIEncoding))
 
+        Write-Host '[build] Running env.bat, cargo build, and doctor.bat in the space path'
         $exitCode = Invoke-CmdScript -ScriptPath $checkScript
         if ($exitCode -ne 0) {
             throw "The space-path self-check failed with exit code $exitCode"
         }
 
+        # Run again without 8.3 short paths. This is diagnostic only: users on
+        # volumes without 8.3 get a warning and the normal path.
+        $previousShortPathSetting = $env:RUST_PORTABLE_DISABLE_SHORT_PATH
+        try {
+            $env:RUST_PORTABLE_DISABLE_SHORT_PATH = '1'
+            Remove-Item -LiteralPath (Join-Path $spacePackage 'target-check') -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Host '[build] Running the same checks on the normal path (no 8.3 short paths)'
+            $exitCode = Invoke-CmdScript -ScriptPath $checkScript
+            if ($exitCode -ne 0) {
+                Write-Warning "The normal-path self-check failed with exit code $exitCode. This is expected when the toolchain cannot handle spaces without 8.3."
+            }
+        }
+        finally {
+            if ($null -eq $previousShortPathSetting) {
+                Remove-Item Env:RUST_PORTABLE_DISABLE_SHORT_PATH -ErrorAction SilentlyContinue
+            } else {
+                $env:RUST_PORTABLE_DISABLE_SHORT_PATH = $previousShortPathSetting
+            }
+        }
+
+        Write-Host '[build] Running configure-env.bat and remove-env.bat in the space path'
         $configure = Join-Path $spacePackage 'windows\configure-env.bat'
         $remove = Join-Path $spacePackage 'windows\remove-env.bat'
         try {
@@ -187,9 +220,6 @@ function Test-WindowsSpacePath {
                 $value = [string](Get-ItemPropertyValue -Path 'HKCU:\Environment' -Name $name -ErrorAction SilentlyContinue)
                 if ([string]::IsNullOrWhiteSpace($value)) {
                     throw "configure-env.bat did not write $name"
-                }
-                if ($value -match ' ') {
-                    throw "configure-env.bat wrote spaces in ${name}: $value"
                 }
             }
         }
@@ -292,6 +322,19 @@ Copy-Tree -Source $windowsSrc -Destination (Join-Path $packageRoot 'windows') -E
     (Join-Path $windowsSrc 'rustup\downloads'),
     (Join-Path $windowsSrc 'rustup\tmp')
 )
+
+# WinLibs GCC adds the optional default-manifest.o from its own prefix to the
+# linker command line without quoting. Paths with spaces then break the link.
+# Remove the file so GCC skips it. This also covers toolchains prepared before
+# the fix in prepare-windows.ps1.
+$mingwStage = Join-Path $packageRoot 'windows\toolchain\mingw64'
+$manifestFiles = @(Get-ChildItem -LiteralPath $mingwStage -Recurse -Filter 'default-manifest.o' -File -ErrorAction SilentlyContinue)
+foreach ($manifest in $manifestFiles) {
+    Remove-Item -LiteralPath $manifest.FullName -Force
+}
+if ($manifestFiles.Count -gt 0) {
+    Write-Host "[build] Removed $($manifestFiles.Count) default-manifest.o file(s) from the MinGW toolchain."
+}
 
 # rustup creates proxies for tools whose components are not bundled. Each proxy
 # is a full copy of rustup.exe, so drop the unused ones to keep the ZIP smaller.

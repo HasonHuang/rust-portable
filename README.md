@@ -211,12 +211,14 @@ Windows 使用便携包。
 
 - Windows 10 或 Windows 11，x64。
 - 路径可以包含空格，例如 `D:\Program Files\rust-portable`。
-- 含空格的路径需要 Windows 8.3 短路径。
+- 含空格的路径优先使用 Windows 8.3 短路径。
 - 普通用户权限即可。`configure-env.bat` 不需要管理员权限。
 
-> WinLibs MinGW GCC 不能在含空格的路径下调用链接器。
-> 脚本自动使用 8.3 短路径，例如 `D:\Program Files\rust-portable` 变为 `D:\PROGRA~1\rust-portable`。
-> 如果卷禁用了 8.3 短路径，脚本报错。此时请把包移动到不含空格的路径。
+> WinLibs GCC 会用长路径添加可选的 `default-manifest.o`。
+> 发布包已移除该文件，避免链接器在空格处断开参数。
+> 8.3 可用时，脚本使用短路径，例如 `D:\PROGRA~1\rust-portable`。
+> 8.3 不可用时，脚本使用正常路径并打印警告。
+> 推荐使用不含空格的路径。
 
 ### 安装
 
@@ -252,9 +254,9 @@ Windows 使用便携包。
 
 移动目录后，在新位置重新运行 `configure-env.bat`。
 
-安装路径含空格时，写入的环境变量和 PATH 使用 8.3 短路径。
-短路径不含空格，因此 `cargo build` 可以正常调用链接器。
-脚本会打印短路径别名。
+安装路径含空格时，写入的环境变量和 PATH 优先使用 8.3 短路径。
+如果 8.3 短路径不可用，脚本使用正常路径并打印警告。
+推荐使用不含空格的路径。
 
 ### 临时使用
 
@@ -283,7 +285,7 @@ Toolchain: windows / x86_64
 ```
 
 `where rustc` 必须指向 `windows\cargo\bin\rustc.exe`。
-安装路径含空格时，`where rustc` 显示短路径，例如 `D:\PROGRA~1\rust-portable\windows\cargo\bin\rustc.exe`。
+安装路径含空格且 8.3 可用时，`where rustc` 显示短路径，例如 `D:\PROGRA~1\rust-portable\windows\cargo\bin\rustc.exe`。
 
 ### 更新与扩展
 
@@ -548,9 +550,9 @@ export CARGO_NET_OFFLINE=true
 **路径含空格**
 
 Windows 支持含空格的包路径，例如 `D:\Program Files\rust-portable`。
-脚本使用 8.3 短路径，例如 `D:\PROGRA~1\rust-portable`。
-如果卷禁用了 8.3 短路径，`configure-env.bat` 会报错。
-此时请把包移动到不含空格的路径，再运行 `windows\configure-env.bat`。
+8.3 可用时，脚本使用短路径，例如 `D:\PROGRA~1\rust-portable`。
+8.3 不可用时，脚本使用正常路径并打印警告。
+此时构建可能失败。推荐使用不含空格的路径。
 Linux 安装前缀不支持空格，请使用不含空格的前缀。
 
 **Windows 提示用户 PATH 过长**

@@ -20,15 +20,19 @@ exit /b 2
 for %%I in ("%~dp0..") do set "WINDOWS_DIR=%%~fI"
 for %%I in ("%~dp0..\..") do set "ROOT=%%~fI"
 
-rem WinLibs GCC cannot call the linker when the path contains spaces.
-rem Use the Windows 8.3 short path for the toolchain directories.
+rem Prefer the Windows 8.3 short path. WinLibs GCC still uses its long
+rem installation path for optional files, so a path without spaces is safest.
 set "WINDOWS_ENV_DIR=%WINDOWS_DIR%"
+if defined RUST_PORTABLE_DISABLE_SHORT_PATH goto :short_path_ready
 if "%WINDOWS_DIR%"=="%WINDOWS_DIR: =%" goto :short_path_ready
 for %%I in ("%WINDOWS_DIR%") do set "WINDOWS_ENV_DIR=%%~sI"
 :short_path_ready
 if "%WINDOWS_ENV_DIR%"=="%WINDOWS_ENV_DIR: =%" goto :short_path_ok
-set "WINDOWS_ENV_DIR=%WINDOWS_DIR%"
-if /I "%MODE%"=="configure" goto :error_spaces
+if /I not "%MODE%"=="configure" goto :short_path_ok
+echo [rust-portable] WARNING: the package path contains spaces.
+echo [rust-portable] Windows 8.3 short paths are not available on this volume.
+echo [rust-portable] The toolchain uses the normal path. Builds can fail.
+echo [rust-portable] A path without spaces is safer, for example D:\rust-portable.
 :short_path_ok
 
 set "CARGO_HOME=%WINDOWS_ENV_DIR%\cargo"
@@ -210,13 +214,6 @@ if defined KEPT_PATH echo   User PATH now: "%KEPT_PATH%"
 if not defined KEPT_PATH echo   The user Path value is now empty.
 echo   PATH entries for this package were removed.
 exit /b 0
-
-:error_spaces
-echo [rust-portable] ERROR: the package path contains spaces.
-echo [rust-portable] Windows 8.3 short paths are not available on this volume.
-echo [rust-portable] Move the package to a path without spaces, for example D:\rust-portable.
-echo [rust-portable] Current path: "%ROOT%"
-exit /b 1
 
 :error_incomplete
 echo [rust-portable] ERROR: the portable package is incomplete.

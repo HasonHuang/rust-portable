@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.100.1-r2 - 2026-12-05
+
+- 修复 Windows 含空格安装路径下的链接失败。
+  WinLibs GCC 把可选的 `default-manifest.o` 用长路径加入链接参数，`ld` 在空格处拆开。
+- 发布包移除 MinGW 工具链中的 `default-manifest.o`。
+- 发布工作流在 Windows 构建前启用 8.3 短路径。
+- 含空格路径自检使用系统盘根目录的新目录。
+- 自检新增正常路径模式，用于诊断 8.3 不可用的情况。
+- 8.3 不可用时，脚本使用正常路径并打印警告，不再报错退出。
+- 更新 README、RELEASING、NPM 和 VERSIONS 文档。
+
 ## 1.100.1-r1 - 2026-12-03
 
 - 修复 Windows 含空格安装路径下的 `cargo build` 失败。

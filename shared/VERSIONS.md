@@ -133,6 +133,9 @@ d2845ad914acf5add202100c0a7ddf19ab1c3e52521e12841bafff13888e49bb
 1b90ec73c96e6905a913746b56fb6b20122422787029810d3afc6a3b440f2322
 ```
 
+- 发布包移除了可选的 `default-manifest.o`。
+  GCC 会用长路径添加该文件，`ld` 会在空格处拆分参数。
+
 ### Windows Rust 工具链
 
 安装命令（等价于本包的安装方式）：

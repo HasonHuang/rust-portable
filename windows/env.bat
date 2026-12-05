@@ -6,18 +6,18 @@ set "RUST_PORTABLE_WINDOWS_DIR=%~dp0"
 if "%RUST_PORTABLE_WINDOWS_DIR:~-1%"=="\" set "RUST_PORTABLE_WINDOWS_DIR=%RUST_PORTABLE_WINDOWS_DIR:~0,-1%"
 for %%I in ("%RUST_PORTABLE_WINDOWS_DIR%\..") do set "RUST_PORTABLE_HOME=%%~fI"
 
-rem WinLibs GCC cannot call the linker when its path contains spaces.
-rem Use the Windows 8.3 short path for the toolchain directories.
+rem Prefer the Windows 8.3 short path. WinLibs GCC still uses its long
+rem installation path for optional files, so a path without spaces is safest.
 set "RUST_PORTABLE_WINDOWS_ENV_DIR=%RUST_PORTABLE_WINDOWS_DIR%"
+if defined RUST_PORTABLE_DISABLE_SHORT_PATH goto :short_path_ready
 if "%RUST_PORTABLE_WINDOWS_DIR%"=="%RUST_PORTABLE_WINDOWS_DIR: =%" goto :short_path_ready
 for %%I in ("%RUST_PORTABLE_WINDOWS_DIR%") do set "RUST_PORTABLE_WINDOWS_ENV_DIR=%%~sI"
 :short_path_ready
 if "%RUST_PORTABLE_WINDOWS_ENV_DIR%"=="%RUST_PORTABLE_WINDOWS_ENV_DIR: =%" goto :short_path_ok
-echo [rust-portable] ERROR: the package path contains spaces.
+echo [rust-portable] WARNING: the package path contains spaces.
 echo [rust-portable] Windows 8.3 short paths are not available on this volume.
-echo [rust-portable] Move the package to a path without spaces, for example D:\rust-portable.
-echo [rust-portable] Current path: "%RUST_PORTABLE_HOME%"
-exit /b 1
+echo [rust-portable] The toolchain uses the normal path. Builds can fail.
+echo [rust-portable] A path without spaces is safer, for example D:\rust-portable.
 :short_path_ok
 
 set "CARGO_HOME=%RUST_PORTABLE_WINDOWS_ENV_DIR%\cargo"

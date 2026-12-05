@@ -82,4 +82,13 @@ if (-not (Test-Path -LiteralPath (Join-Path $mingwHome 'bin\gcc.exe') -PathType 
     throw "MinGW extraction failed. Missing: $(Join-Path $mingwHome 'bin\gcc.exe')"
 }
 
+# WinLibs GCC adds the optional default-manifest.o from its own prefix to the
+# linker command line without quoting. Paths with spaces then break the link.
+# Remove the file so GCC skips it.
+$manifestFiles = @(Get-ChildItem -LiteralPath $mingwHome -Recurse -Filter 'default-manifest.o' -File -ErrorAction SilentlyContinue)
+foreach ($manifest in $manifestFiles) {
+    Remove-Item -LiteralPath $manifest.FullName -Force
+}
+Write-Host "[prepare] Removed $($manifestFiles.Count) default-manifest.o file(s)"
+
 Write-Host '[prepare] Toolchain is ready.'

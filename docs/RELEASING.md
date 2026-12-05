@@ -99,7 +99,7 @@ dist\rust-portable-v1.100.1-r1-windows-x64.zip
 3. 写入 `VERSION`、`RUST_VERSION`、`RELEASE_VERSION` 和 `BUILD-INFO.txt`。
 4. 校验打包的 `rustc --version` 等于 `-Version`。
 5. 运行 `windows\doctor.bat --no-pause`。
-6. 把结果复制到含空格目录，运行 `env.bat`、`cargo build` 和 `doctor.bat`。
+6. 在系统盘根目录新建含空格目录，运行 `env.bat`、`cargo build` 和 `doctor.bat`。
 7. 生成 ZIP 和 SHA256。
 
 `-Version` 必填。`-Revision` 可选。
@@ -126,6 +126,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1 -V
 ```
 
 正式发布不要使用 `-SkipSpaceCheck`。
+
+含空格路径自检优先使用 8.3 短路径。
+托管 Windows runner 默认禁用 8.3 短路径。
+发布工作流在构建前运行 `fsutil 8dot3name set <系统盘> 0` 启用它。
+自检先运行正常模式。失败时停止发布。
+自检再运行正常路径模式（设置 `RUST_PORTABLE_DISABLE_SHORT_PATH=1`）。
+第二次只用于诊断。失败时打印警告，不停止发布。
+本地构建机如果禁用了 8.3 短路径，脚本会使用正常路径并警告。
+可以临时使用 `-SkipSpaceCheck` 跳过自检。
+
+打包脚本会从 MinGW 工具链移除可选的 `default-manifest.o`。
+GCC 会用长路径添加该文件。`ld` 会在空格处拆分参数。
+该文件只提供可选 manifest，不影响 Rust 程序运行。
 
 #### 从零准备 Windows 工具链
 

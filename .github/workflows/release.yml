@@ -202,6 +202,16 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      # Hosted Windows images disable 8.3 short names on the system volume.
+      # The space-path self-check creates a new directory, so enabling name
+      # creation here lets that directory get a short name.
+      - name: Enable 8.3 short names for the space-path self-check
+        shell: pwsh
+        run: |
+          fsutil 8dot3name set 2
+          fsutil 8dot3name set $env:SystemDrive 0
+          fsutil 8dot3name query $env:SystemDrive
+
       - name: Prepare Windows toolchain (Rust ${{ needs.resolve.outputs.rust_version }})
         shell: pwsh
         run: ./scripts/prepare-windows.ps1 -RustVersion "${{ needs.resolve.outputs.rust_version }}"
